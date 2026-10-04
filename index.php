@@ -17,33 +17,37 @@ $pageTitle = 'Home';
 <html lang="id">
 <head>
     <?php include __DIR__ . '/includes/head.php'; ?>
+    <meta name="description" content="Beli, jual, dan tukar barang pre-loved di Looply. Beri barang favoritmu cerita baru.">
+    <link rel="stylesheet" href="<?= BASE_URL ?>/assets/homepage.css">
+    <script type="module" src="<?= BASE_URL ?>/assets/home/home.js"></script>
 </head>
-<body class="bg-looply-cream text-looply-black flex flex-col min-h-screen">
+<body class="looply-home bg-looply-cream text-looply-black flex flex-col min-h-screen">
     <?php include __DIR__ . '/includes/navbar.php'; ?>
 
     <main class="flex-1">
-        <section class="bg-looply-dark text-white">
-            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-24 text-center">
-                <i class="fa-solid fa-infinity text-looply-light text-5xl"></i>
-                <h1 class="text-4xl sm:text-5xl font-extrabold mt-4">Looply</h1>
-                <p class="text-lg sm:text-xl text-white/80 mt-3 font-medium">Buy. Sell. Swap. Repeat.</p>
-                <p class="max-w-xl mx-auto text-white/70 mt-4">
-                    Marketplace tempat kamu jual, beli, dan tukar barang bekas berkualitas dengan mudah dan terpercaya.
-                </p>
-                <div class="flex items-center justify-center gap-4 mt-8">
-                    <a href="<?= BASE_URL ?>/pages/catalog.php"
-                       class="bg-looply-light hover:bg-white hover:text-looply-dark text-white font-semibold px-8 py-3 rounded-full transition-colors">
-                        Jelajahi Catalog
-                    </a>
-                    <a href="<?= BASE_URL ?>/pages/post-item.php"
-                       class="bg-white/10 hover:bg-white hover:text-looply-dark border border-white/30 text-white font-semibold px-8 py-3 rounded-full transition-colors">
-                        Post Item
-                    </a>
+        <section class="home-hero" aria-labelledby="home-headline">
+            <div class="home-hero-inner">
+                <div class="home-copy">
+                    <p class="home-eyebrow">Pre-loved. Re-loved.</p>
+                    <h1 id="home-headline" class="home-headline">Gaya baru.<br><span>Cerita berlanjut.</span></h1>
+                    <p class="home-description">Temukan barang yang kamu suka. Jual yang tak lagi dipakai. Atau tukar untuk cerita baru.</p>
+                    <div class="home-actions">
+                        <a href="<?= BASE_URL ?>/pages/catalog.php" class="home-button home-button-primary">Jelajahi Catalog <span aria-hidden="true">&rarr;</span></a>
+                        <a href="<?= BASE_URL ?>/pages/post-item.php" class="home-button home-button-secondary">Post Item</a>
+                    </div>
+                    <p class="home-signature">Buy. Sell. Swap. Repeat.</p>
                 </div>
+                <figure>
+                    <div class="fashion-visual">
+                        <img class="fashion-still" src="<?= BASE_URL ?>/assets/fashion-still.svg" width="640" height="640" fetchpriority="high" alt="Ilustrasi jaket hijau, kaus, dan tas yang melayang dalam komposisi fashion.">
+                        <div class="fashion-renderer" data-fashion-scene></div>
+                    </div>
+                    <figcaption class="home-art-caption">Barang lama, kemungkinan baru.</figcaption>
+                </figure>
             </div>
         </section>
 
-        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <section class="home-latest max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
             <div class="flex items-center justify-between mb-8">
                 <h2 class="text-2xl font-extrabold text-looply-dark">Baru Ditambahkan</h2>
                 <a href="<?= BASE_URL ?>/pages/catalog.php" class="text-sm font-semibold text-looply-dark hover:underline">
@@ -52,7 +56,7 @@ $pageTitle = 'Home';
             </div>
 
             <?php if (empty($latestItems)): ?>
-                <p class="text-looply-black/50">Belum ada barang yang tersedia.</p>
+                <p class="home-empty text-looply-black/50">Belum ada barang yang tersedia.</p>
             <?php else: ?>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
                     <?php foreach ($latestItems as $item): ?>
@@ -75,7 +79,7 @@ $pageTitle = 'Home';
             <?php endif; ?>
         </section>
 
-        <section class="bg-white border-t border-black/5">
+        <section class="home-values bg-white border-t border-black/5">
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 sm:grid-cols-3 gap-8 text-center">
                 <div>
                     <i class="fa-solid fa-cart-shopping text-looply-dark text-3xl mb-3"></i>
