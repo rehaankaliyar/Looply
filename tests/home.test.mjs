@@ -29,23 +29,19 @@ test('missing WebGL, driver errors and unsupported context fall back safely', ()
   delete globalThis.document;
 });
 
-test('production bootloader stays small and loads scene dynamically', () => {
-  const boot = readFileSync(new URL('../assets/home/home.js', import.meta.url), 'utf8');
-  assert.ok(Buffer.byteLength(boot) < 5000, 'Initial JS must remain below 5 KB');
-  assert.match(boot, /import\(/, 'GPU bundle must be a dynamic import');
-  assert.doesNotMatch(boot, /WebGLRenderer|createRoot\(/, 'No renderer in the initial bundle');
+test('homepage loader stays small and loads GPU dependencies dynamically', () => {
+  const boot = readFileSync(new URL('../frontend/home.ts', import.meta.url), 'utf8');
+  assert.ok(Buffer.byteLength(boot) < 5000, 'Loader must remain below 5 KB');
+  assert.match(boot, /import\('\.\/scene'\)/, 'GPU bundle must be a dynamic import');
+  assert.doesNotMatch(boot, /from ['"](@react-three|three|@shadergradient)/, 'No renderer imported eagerly');
 });
 
-test('only the homepage includes scene assets; static art and links render in PHP', () => {
-  const home = readFileSync(new URL('../index.php', import.meta.url), 'utf8');
-  assert.match(home, /assets\/home\/home\.js/);
-  assert.match(home, /fashion-still\.svg/);
-  assert.match(home, /href="<\?= BASE_URL \?>\/pages\/catalog\.php"/);
-  assert.match(home, /href="<\?= BASE_URL \?>\/pages\/post-item\.php"/);
-  for (const folder of ['pages', 'auth', 'includes']) {
-    for (const file of readdirSync(new URL(`../${folder}/`, import.meta.url))) {
-      if (!file.endsWith('.php')) continue;
-      assert.doesNotMatch(readFileSync(new URL(`../${folder}/${file}`, import.meta.url), 'utf8'), /data-fashion-scene|assets\/home\/|shadergradient/);
-    }
+test('only Home mounts the scene; marketplace pages keep static product content', () => {
+  const home = readFileSync(new URL('../frontend/pages/Home.tsx', import.meta.url), 'utf8');
+  assert.match(home, /enhanceHome/);assert.match(home, /fashion-still\.svg/);
+  assert.match(home, /to="\/catalog"/);assert.match(home, /to="\/sell"/);
+  for (const file of readdirSync(new URL('../frontend/pages/', import.meta.url))) {
+    if(file==='Home.tsx')continue;
+    assert.doesNotMatch(readFileSync(new URL(`../frontend/pages/${file}`, import.meta.url), 'utf8'), /enhanceHome|data-fashion-scene|shadergradient|react-three/);
   }
 });

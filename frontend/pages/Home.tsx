@@ -1,0 +1,12 @@
+import { useEffect,useRef } from 'react';
+import { Link } from 'react-router-dom';
+import { enhanceHome } from '../home';
+import { useData,ItemGrid,ErrorNotice,Loading,Arrow } from '../components';
+import type { Catalog } from '../types';
+export default function Home(){
+  const scene=useRef<HTMLDivElement>(null);const {data,error,loading}=useData<Catalog>('/listings?limit=4');
+  useEffect(()=>scene.current?enhanceHome(scene.current):undefined,[]);
+  return <><section className="home-hero" aria-labelledby="home-headline"><div className="home-hero-inner"><div className="home-copy"><p className="home-eyebrow">Pre-loved. Re-loved.</p><h1 id="home-headline" className="home-headline">Gaya baru.<br/><span>Cerita berlanjut.</span></h1><p className="home-description">Temukan barang yang kamu suka. Jual yang tak lagi dipakai. Atau tukar untuk cerita baru.</p><div className="home-actions"><Link to="/catalog" className="home-button home-button-primary">Jelajahi Catalog <Arrow/></Link><Link to="/sell" className="home-button home-button-secondary">Post Item</Link></div><p className="home-signature">Buy. Sell. Swap. Repeat.</p></div><figure><div className="fashion-visual"><img className="fashion-still" src="/fashion-still.svg" width="640" height="640" fetchPriority="high" alt="Ilustrasi jaket hijau, kaus, dan tas dalam komposisi fashion."/><div className="fashion-renderer" data-fashion-scene ref={scene}/></div><figcaption className="home-art-caption">Barang lama, kemungkinan baru.</figcaption></figure></div></section>
+    <section className="page home-latest"><div className="section-heading"><div><p className="eyebrow">Dari komunitas</p><h2>Baru ditambahkan</h2></div><Link to="/catalog">Lihat semua <Arrow/></Link></div><ErrorNotice message={error}/>{loading?<Loading/>:data&&<ItemGrid items={data.items}/>}</section>
+    <section className="page how-it-works"><div><p className="eyebrow">Satu barang, banyak kemungkinan</p><h2>Keep it in circulation.</h2><p>Barang yang tak lagi kamu pakai bisa jadi favorit orang lain.</p><Link className="text-link" to="/sell">Mulai dari lemarimu <Arrow/></Link></div><div className="how-list"><div><strong>Buy</strong><p>Temukan barang pre-loved yang cocok untukmu.</p></div><div><strong>Sell</strong><p>Unggah foto, ceritakan kondisinya, dan beri harga.</p></div><div><strong>Swap</strong><p>Tawarkan barangmu. Tambahkan cash jika diperlukan.</p></div></div></section></>;
+}

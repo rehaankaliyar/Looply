@@ -1,0 +1,14 @@
+import { useState } from 'react';
+import { Link,useLocation,useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth-context';
+import { ErrorNotice,fieldError } from '../components';
+export default function Auth({register=false}:{register?:boolean}){
+  const auth=useAuth(),navigate=useNavigate(),location=useLocation();const [busy,setBusy]=useState(false),[error,setError]=useState(''),[fields,setFields]=useState<Record<string,string>>({});
+  return <div className="auth-layout"><div className="auth-intro"><p className="eyebrow">Buy. Sell. Swap. Repeat.</p><h1>{register?'Mulai cerita barumu.':'Selamat datang kembali.'}</h1><p>Satu komunitas untuk barang yang masih punya banyak cerita.</p></div><form className="form-panel" onSubmit={async(event)=>{
+    event.preventDefault();setBusy(true);setError('');setFields({});const body=Object.fromEntries(new FormData(event.currentTarget));
+    if(register&&body.password!==body.confirm_password){setError('Konfirmasi password belum cocok.');setBusy(false);return;}
+    try{await auth.login(body,register);const target=(location.state as {returnTo?:string})?.returnTo;navigate(target?.startsWith('/')&&!target.startsWith('//')?target:'/me',{replace:true});}
+    catch(error){setError((error as Error).message);setFields(fieldError(error));}finally{setBusy(false);}
+  }}><h2>{register?'Buat akun':'Login'}</h2><ErrorNotice message={error}/>{register&&<><label>Nama lengkap<input name="name" autoComplete="name" required minLength={2} maxLength={100} aria-invalid={Boolean(fields.name)}/>{fields.name&&<small className="field-error">{fields.name}</small>}</label><label>Username<input name="username" autoComplete="username" required pattern="[a-z0-9_]{3,40}" maxLength={40} aria-invalid={Boolean(fields.username)}/><small>3–40 huruf kecil, angka, atau underscore.</small>{fields.username&&<small className="field-error">{fields.username}</small>}</label></>}
+    <label>Email<input name="email" type="email" autoComplete="email" required maxLength={150} aria-invalid={Boolean(fields.email)}/>{fields.email&&<small className="field-error">{fields.email}</small>}</label><label>Password<input name="password" type="password" autoComplete={register?'new-password':'current-password'} required minLength={register?10:1} maxLength={72} aria-invalid={Boolean(fields.password)}/>{register&&<small>Minimal 10 karakter.</small>}{fields.password&&<small className="field-error">{fields.password}</small>}</label>{register&&<label>Konfirmasi password<input name="confirm_password" type="password" autoComplete="new-password" required minLength={10} maxLength={72}/></label>}<button className="button" type="submit" disabled={busy}>{busy?'Memproses...':register?'Buat akun':'Login'}</button><p>{register?'Sudah punya akun?':'Belum punya akun?'} <Link to={register?'/login':'/register'} state={location.state}>{register?'Login':'Daftar'}</Link></p></form></div>;
+}

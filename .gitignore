@@ -2,3 +2,7 @@ node_modules/
 .env
 tmp/
 *.log
+.data/
+dist/
+.env.*
+!.env.example

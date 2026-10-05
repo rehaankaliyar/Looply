@@ -1,17 +1,20 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: './',
+  server: { port: 5173, strictPort: true, proxy: {
+    '/api': 'http://127.0.0.1:3001',
+    '/uploads': 'http://127.0.0.1:3001',
+  } },
   build: {
-    outDir: 'assets/home',
+    outDir: 'dist',
     emptyOutDir: true,
     target: 'es2022',
     rollupOptions: {
-      input: 'frontend/home.ts',
+      input: 'index.html',
       output: {
-        entryFileNames: 'home.js',
-        chunkFileNames: '[name]-[hash].js',
-        assetFileNames: '[name]-[hash][extname]',
+        entryFileNames: 'assets/[name]-[hash].js',
+        chunkFileNames: 'assets/[name]-[hash].js',
+        assetFileNames: 'assets/[name]-[hash][extname]',
       },
     },
   },

@@ -1,35 +1,23 @@
-# Looply project notes
+# Looply
 
-## Existing architecture
-- PHP server-rendered pages, PHP sessions, PDO MySQL, Tailwind CDN, Poppins, Font Awesome. No React/Next.js/package manager configuration or 3D dependencies existed before this task.
-- `index.php` is the homepage. `pages/catalog.php`, `pages/item-detail.php`, `pages/post-item.php` and `auth/*` remain the existing marketplace routes.
-- `config/constants.php` defines `/Looply` as BASE_URL. `config/db.php` connects to the existing `looply_db` MySQL database. Never expose credentials in client bundles.
-- `database/looply.sql` is a MySQL schema plus development seed, not a production data dump. Tables: users (unique email, password hash, verification flag) and items (user foreign key with cascade delete).
-- Item states: Tersedia/Terjual/Ditukar. Listing types: Jual/Tukar/Jual & Tukar. Conditions: Baru/Bekas. Preserve these existing values.
-- Authentication uses persisted users, password hashing/verification and PHP session identity. The Post Item page is an unfinished placeholder; real listing creation is not implemented. Catalog/home query real items and sellers.
-- No payment provider, order/offer tables, webhooks or deployment/Vercel configuration exists. Do not represent these as implemented. Homepage visual work does not add these services.
+## Architecture
+- Continue existing work; never merge upstream wholesale. See docs/upstream-comparison.md (upstream/main 822cc98). Brand, Indonesian copy, garment scene and palette remain current direction.
+- React 19.3 + Vite 7 + TypeScript + React Router; Node 24 + Express 5 API. No PHP runtime/frontend dependency. Legacy URLs redirect to React equivalents.
+- PostgreSQL: DATABASE_URL uses pg pool for deployment; development uses real disk-backed PGlite under .data/, never browser/in-memory persistence. Production requires DATABASE_URL. Transactional tracked SQL migrations. Preserve database/looply.sql; explicit import preserves identifiers/hashes/relationships, never silently imports demo accounts.
+- Legacy user/listing IDs stay integers; offers/orders UUIDs. Existing condition/type names preserved; item states add Draft/Dipesan/Diarsipkan. Never fabricate users, sessions, likes, saves, offers, orders, payment status or history.
+- Auth: bcrypt-compatible passwords, opaque HttpOnly SameSite cookies, persisted sessions, session-bound CSRF header, origin checks, rate limits and server ownership checks. Public profiles exclude email/password/session data.
+- Payments: isolated Midtrans Snap service, env credentials, SHA512 notification signatures plus provider status lookup. Missing config fails explicitly. Only trusted provider confirmation marks cash orders paid. Both participants confirm pure-swap completion.
+- Checkout/accepted offers atomically reserve listings; acquire listing locks in ascending ID order. Enforce state/amount checks server-side. Clients cannot cancel paid/completed orders. Archive listings to retain financial history.
+- Uploads: decode JPEG/PNG/WebP, strip metadata/re-encode WebP, bounded sizes/dimensions and per-account rate limits, generated filenames in .data/uploads. No executable/SVG uploads. API responses use no-store.
 
-## Current task and decisions
-- Implement the user's homepage-only 3D fashion experience, not the broader rebuild instructions in the attached reference document.
-- Keep PHP/database architecture. Mount a small client React island only inside the homepage hero; Vite bundles the scene without migrating the marketplace to Next.js.
-- Compatibility inspected via npm metadata and official docs: React/React DOM 19.3.0, Fiber 9.8.1 (React >=19 <19.4), Three 0.186.1, ShaderGradient React 2.4.20 (React 18/19). Versions are pinned; do not blindly upgrade.
-- Heavy scene imports must remain dynamic. Never add scene bundles to shared head/nav or catalog, product, checkout, orders, profile or transaction pages.
-- Static SVG fashion composition remains available before loading, without JavaScript, for reduced motion, import errors, context loss or unavailable WebGL. Render text/CTAs in PHP.
-- Procedural shirt/jacket/bag meshes avoid external model downloads. ShaderGradient is a restrained atmospheric layer. Low DPR, 30 FPS target, bounded geometry and no shadows/post-processing. Suspend rendering offscreen/hidden. Respect runtime changes to reduced motion and provide pause control.
+## Design/3D
+- Palette #1F4D3F / #5FA37A / #F7F6EF / #1E1E1E; Poppins and infinity wordmark; editorial/social commerce. No invented trust/ratings/counts.
+- Only Home mounts the existing dynamic scene. Keep static art, reduced-motion/data-saver/WebGL fallback, pause, 30 FPS target, limited DPR and offscreen suspension. Never import scene into catalog/product/checkout/profile/orders.
+- Responsive keyboard navigation, 44px targets, focus indicators, labeled forms, errors/loading/empty states. Marketplace pages stay scannable.
 
-## Design rules
-- Brand: deep green #1F4D3F, soft green #5FA37A, warm off-white #F7F6EF, black #1E1E1E.
-- Preserve logo/wordmark, Indonesian language, routes and navigation labels. Homepage hero uses asymmetric editorial typography and generous spacing; no configurator, fake product labels or statistics.
-- Homepage-only CSS must be scoped. Other pages keep existing presentation and fast data-focused rendering.
-- Touch targets at least 44px, visible focus, real links, accessible animation control, no hover-only actions. Brand tokens adapt to dark mode.
-
-## Commands and verification
-- `npm ci`: install the locked homepage build dependencies.
-- `npm run build`: TypeScript verification plus production bundle to `assets/home/`.
-- `npm run dev`: rebuild the bundle on source changes; PHP still serves the app.
-- `npm test`: homepage loading/performance/fallback contract tests.
-- `php -l index.php`: PHP syntax verification.
-- Local PHP server from the parent directory: `php -S 127.0.0.1:8080 -t .`, then open `/Looply/index.php`. MySQL/XAMPP must be available for real listings.
-- Built homepage assets are committed for PHP deployments that lack Node. Run the build after scene edits.
-- Existing required configuration: MySQL connection in `config/db.php`, BASE_URL in `config/constants.php`. No new environment variables are required for this visual.
-- Never mock authentication, sellers, listings, offers, orders, payments, payment confirmations or transaction history. Do not modify database data/schema for homepage art.
+## Commands/configuration
+- npm ci; npm run dev starts Vite localhost:5173; npm run server starts API localhost:3001. Both required in development; Vite proxies API/uploads.
+- npm run build typechecks/builds production SPA; npm start serves API/build; npm test verifies persistence, authorization, swaps/orders/payments and homepage safeguards.
+- npm run db:migrate; npm run db:import imports an explicitly configured legacy MySQL source, original SQL dump or exported JSON snapshot. Read README first; never silently overwrite identifiers.
+- .env.example documents PORT/HOST/APP_ORIGIN/DATABASE_URL/PG_SSL/DATA_DIR/AUTH_SECRET/COOKIE_SECURE/MIDTRANS_SERVER_KEY/MIDTRANS_CLIENT_KEY/MIDTRANS_IS_PRODUCTION/LEGACY_MYSQL_URL. Production requires secrets/secure origin; local auth secret generated on disk and ignored by Git.
+- Never commit/log secrets or trust frontend authorization/payment success. Delete PHP only after equivalent features are tested. Preserve useful original SQL/assets and comparison docs.
