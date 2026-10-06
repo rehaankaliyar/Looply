@@ -11,7 +11,7 @@ export async function api<T>(path:string,options:RequestInit={}):Promise<T>{
   let response:Response;
   try{response=await fetch('/api'+path,{...options,headers,credentials:'same-origin'});}
   catch{throw new ApiError('Tidak dapat terhubung ke server. Periksa koneksimu dan coba lagi.',0);}
-  const data=await response.json().catch(()=>({message:'Respons server tidak valid.'}));
+  const data=await response.json().catch(()=>({message:response.status>=500?'Layanan Looply sedang tidak tersedia. Coba lagi sebentar.':'Permintaan tidak dapat diproses. Muat ulang halaman dan coba lagi.'}));
   if(!response.ok)throw new ApiError(data.message||'Permintaan gagal.',response.status,data.fields);
   return data;
 }

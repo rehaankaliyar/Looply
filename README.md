@@ -1,24 +1,55 @@
 # Looply
 
+Redesign decisions and test evidence are in [docs/redesign-audit.md](docs/redesign-audit.md) and [docs/redesign-verification.md](docs/redesign-verification.md). The prioritized developer handoff is [docs/REMAINING-WORK.md](docs/REMAINING-WORK.md).
+
 React + Vite marketplace with an Express API and PostgreSQL persistence. Buy, Swap and Swap + Cash use real listings, accounts, offers and orders. The existing fashion scene remains exclusive to the homepage.
+
+## Implemented technology stack
+
+| Layer | Technologies |
+| --- | --- |
+| Runtime/package manager | Node.js 24; npm (verified with 11.6.1); JavaScript ES modules. |
+| Frontend | React/React DOM 19.3.0, TypeScript 5.9.3, Vite 7.3.6, React Router DOM 7.18.4. |
+| Styling/assets | Native responsive CSS, Poppins through @fontsource/poppins 5.3.0, Phosphor React icons 2.1.10, optimized WebP photographs. |
+| Homepage 3D | @react-three/fiber 9.8.1, Three.js 0.186.1, @shadergradient/react 2.4.20; procedural garments and static SVG fallback. |
+| HTTP backend | Express 5.2.1, dotenv 18.0.5, cookie-parser 1.4.7; compression 1.8.2 for public build responses. |
+| Database | PostgreSQL via pg 8.23.1 in production; disk-backed @electric-sql/pglite 0.5.8 for development/tests; tracked SQL migrations, parameterized queries and transactions. No ORM. |
+| Auth/validation | bcryptjs 3.0.3, Zod 4.6.5, persisted opaque cookie sessions, hashed session tokens, server ownership checks, CSRF/origin enforcement. |
+| HTTP protection | Helmet 8.3.0, express-rate-limit 8.7.0; production secure-cookie/HTTPS/proxy configuration. |
+| Uploads | Multer 2.4.0 and Sharp 0.35.5; validated, metadata-stripped WebP files on persistent disk. |
+| Payments | Midtrans Snap via server-side Node fetch; SHA512 notification verification, independent provider status lookup and transactional order/reservation handling. |
+| Legacy import | mysql2 3.24.5 for explicit MySQL import only; preserved SQL dump/JSON import tooling. No MySQL runtime requirement for the deployed app. |
+| Testing/auditing | Node built-in test runner and HTTP/database integration tests; TypeScript compiler; Lighthouse 13.5.0 used as a temporary audit utility. |
+
+Deploy the built SPA and API together on a Node 24 host with PostgreSQL, persistent uploads and an HTTPS reverse proxy. This repository does not configure chat/email/shipping providers, a cloud deployment or a seller-payout service. Exact dependency versions are locked in package-lock.json.
 
 ## Local development
 
-Use Node 24 and npm. Install with `npm ci`, then optionally copy `.env.example` to `.env`. Open two terminals in this directory:
+Use Node 24 and npm. Install with `npm ci`, then optionally copy `.env.example` to `.env`. Seed the isolated discovery examples before starting development:
 
 ```sh
-npm run server
+npm run db:seed
 ```
 
 ```sh
 npm run dev
 ```
 
-Visit **http://127.0.0.1:5173/**. Vite proxies `/api` and `/uploads` to `127.0.0.1:3001`. Use that exact origin, or update `APP_ORIGIN` when changing the frontend URL. `npm run dev` starts the actual frontend server. PHP and XAMPP are no longer required.
+Visit **http://127.0.0.1:5173/**. `npm run dev` starts API and Vite together. Vite proxies `/api` and `/uploads` to `127.0.0.1:3001`. Use that exact origin, or update `APP_ORIGIN` when changing the frontend URL. To run separately, use `npm run server` and `npm run dev:frontend`. Restart the combined command after backend edits; the separate server command watches backend files. PHP and XAMPP are no longer required.
 
 Without `DATABASE_URL`, development uses PGlite: actual PostgreSQL running locally with disk storage in `.data/postgres`. Accounts, sessions and marketplace data survive restart. It is single-process development storage, not an array or browser database. A generated local authentication secret persists in `.data/auth-secret`. No demo users or listings are automatically imported. Register and upload listings to begin.
 
 Migrations run transactionally on startup and are tracked in `schema_migrations`. `npm run db:migrate` also applies them; stop the local API first because only one process can open the PGlite directory.
+
+## Discovery and account redesign
+
+`npm run db:seed` upserts 24 illustrative items and six seller profiles in separate `discovery_*` tables. It never creates users, authenticated sessions, real listings, offers, orders, ratings or transaction counts. Run it with the local API stopped, or against the deployment PostgreSQL database as an explicit seed step. Public discovery combines real available listings with examples; real listings appear first. Example item/profile IDs start with `demo-` and cannot enter real integer-ID transaction endpoints. The interface clearly labels them. Likes and saves on examples persist for real signed-in users in dedicated tables.
+
+Eight generated product photographs and one editorial image are optimized into `public/catalog` and `public/editorial`; provenance/prompt specifications are in `docs/image-assets.json`. The light-only palette, reference audit and skill application are recorded in `docs/redesign-audit.md`. Homepage-only React Three Fiber/Three.js/ShaderGradient remain lazy, with reduced-motion, data-saving, WebGL fallback, pause and offscreen suspension.
+
+Account overview uses actual listings/offers/orders/saves. Profile, email (password confirmed), listing preference and password updates persist server-side. Password changes revoke prior sessions. Deletion requires the current password and typed `HAPUS`, blocks active orders, archives listings, cancels pending offers, removes sessions/favorites and anonymizes the account. Financial history and associated listing records remain. Uploaded-file retention and formal policy still need an operator decision; see `docs/REMAINING-WORK.md`.
+
+Registration requires `confirm_password`, validates strength and fields server-side, and returns duplicate email/username errors beside the relevant field. Account creation and session insertion share a transaction. Development proxy failures return JSON 503 rather than an opaque invalid-response message.
 
 ## Deployment
 
@@ -73,7 +104,7 @@ Integration follows [backend integration](https://docs.midtrans.com/reference/ba
 
 ## Homepage 3D
 
-The existing procedural jacket, shirt and tote use React Three Fiber; ShaderGradient adds atmosphere in the brand palette. Static art/text render first. The renderer imports after viewport proximity/browser idle with reduced-motion, data-saver and WebGL2 fallbacks. Pause removes the animated shader, loops target 30 FPS, DPR is capped, and hidden/offscreen canvases are released. Route cleanup removes the scene before marketplace pages render. The isolated renderer is about 294 KB gzipped and produces Vite's expected size warning; it is absent from the initial app chunk.
+The existing procedural jacket, shirt and tote use React Three Fiber; ShaderGradient adds atmosphere in the brand palette. Static art/text render first. Desktop defers renderer loading until viewport proximity/browser idle; mobile requires tapping "Gerakkan visual". Reduced-motion, data-saver and WebGL2 fallbacks remain. Pause removes the animated shader, loops target 30 FPS, DPR is capped, and hidden/offscreen canvases are released. Route cleanup removes the scene before marketplace pages render. The isolated renderer is about 294 KB gzipped and produces Vite's expected size warning; it is absent from the initial app chunk. Public build responses compress and hashed assets cache immutably; private APIs retain no-store.
 
 ## Validation
 

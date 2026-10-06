@@ -11,12 +11,15 @@
 - Uploads: decode JPEG/PNG/WebP, strip metadata/re-encode WebP, bounded sizes/dimensions and per-account rate limits, generated filenames in .data/uploads. No executable/SVG uploads. API responses use no-store.
 
 ## Design/3D
+- Approved redesign is LIGHT ONLY. Apply installed design-taste-frontend and UI/UX Pro Max; explicit palette/reference requirements override skill defaults. See docs/redesign-audit.md.
+- Example sellers/items use isolated discovery tables (npm run db:seed); they cannot enter real checkout/offers/orders. Example favorites persist per real user. Never fabricate authenticated users or activity.
+- Own-account deletion deactivates/anonymizes, revokes sessions/favorites, archives listings and cancels pending offers. Active orders block deletion; financial history is retained.
 - Palette #1F4D3F / #5FA37A / #F7F6EF / #1E1E1E; Poppins and infinity wordmark; editorial/social commerce. No invented trust/ratings/counts.
-- Only Home mounts the existing dynamic scene. Keep static art, reduced-motion/data-saver/WebGL fallback, pause, 30 FPS target, limited DPR and offscreen suspension. Never import scene into catalog/product/checkout/profile/orders.
+- Only Home mounts the existing dynamic scene. Desktop defers automatic loading; mobile requires an explicit tap. Keep static art, reduced-motion/data-saver/WebGL fallback, pause, 30 FPS target, limited DPR and offscreen suspension. Never import scene into catalog/product/checkout/profile/orders.
 - Responsive keyboard navigation, 44px targets, focus indicators, labeled forms, errors/loading/empty states. Marketplace pages stay scannable.
 
 ## Commands/configuration
-- npm ci; npm run dev starts Vite localhost:5173; npm run server starts API localhost:3001. Both required in development; Vite proxies API/uploads.
+- npm ci; npm run db:seed explicitly adds isolated discovery examples. npm run dev starts both API localhost:3001 and Vite localhost:5173; Vite proxies API/uploads. For backend watch mode, use npm run server with npm run dev:frontend in separate terminals.
 - npm run build typechecks/builds production SPA; npm start serves API/build; npm test verifies persistence, authorization, swaps/orders/payments and homepage safeguards.
 - npm run db:migrate; npm run db:import imports an explicitly configured legacy MySQL source, original SQL dump or exported JSON snapshot. Read README first; never silently overwrite identifiers.
 - .env.example documents PORT/HOST/APP_ORIGIN/DATABASE_URL/PG_SSL/DATA_DIR/AUTH_SECRET/COOKIE_SECURE/MIDTRANS_SERVER_KEY/MIDTRANS_CLIENT_KEY/MIDTRANS_IS_PRODUCTION/LEGACY_MYSQL_URL. Production requires secrets/secure origin; local auth secret generated on disk and ignored by Git.

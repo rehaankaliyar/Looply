@@ -73,9 +73,8 @@ function Scene({ host, onFail }: { host: HTMLElement; onFail: () => void }) {
         </Canvas>
       </div>
     </>}
-    <button className="fashion-motion" type="button" onClick={() => setPaused((value) => !value)} aria-pressed={paused}
-      aria-label={paused ? 'Lanjutkan animasi visual' : 'Jeda animasi visual'}>
-      <span aria-hidden="true">{paused ? '▷' : 'Ⅱ'}</span> {paused ? 'Lanjutkan animasi' : 'Jeda animasi'}
+    <button className="fashion-motion" type="button" onClick={() => setPaused((value) => !value)} aria-pressed={paused}>
+      {paused ? 'Lanjutkan animasi' : 'Jeda animasi'}
     </button>
   </>;
 }

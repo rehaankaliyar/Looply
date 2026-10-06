@@ -29,7 +29,7 @@ test('real PostgreSQL API: auth, privacy, listings, uploads, swaps, checkout and
       await request('/auth/login',{method:'POST',body:{email:'person@example.test',password:'123'},headers:{Origin:'http://evil.test'},status:403});
       await request('/auth/register',{method:'POST',body:{name:'Unicode password',username:'unicode_test',email:'unicode@example.test',password:'é'.repeat(40)},status:400});
       for(const key of ['buyer','seller','outsider']){
-        const {data,cookie}=await request('/auth/register',{method:'POST',status:201,body:{name:key+' Person',username:key+'_test',email:key+'@example.test',password:'correct-horse-looply'}});clients[key]={cookie,csrf:data.csrf,user:data.user};
+        const {data,cookie}=await request('/auth/register',{method:'POST',status:201,body:{name:key+' Person',username:key+'_test',email:key+'@example.test',password:'correct-horse-looply',confirm_password:'correct-horse-looply'}});clients[key]={cookie,csrf:data.csrf,user:data.user};
       }
       const session=(await request('/auth/session',{client:'buyer'})).data;assert.equal(session.user.id,clients.buyer.user.id);assert.ok(session.csrf);
       await request('/me/profile',{method:'PATCH',client:'buyer',body:{},headers:{'X-CSRF-Token':'bad'},status:403});

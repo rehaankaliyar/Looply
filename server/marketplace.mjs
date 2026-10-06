@@ -14,6 +14,11 @@ export async function lockItems(tx, ids) {
   must(items.length === unique.length, 404, 'Barang tidak ditemukan.');
   return items;
 }
+export async function activeUsers(tx,ids){
+  const unique=[...new Set(ids)].sort((a,b)=>a-b);
+  const users=await rows(tx,'SELECT id,deleted_at FROM users WHERE id=ANY($1::int[]) ORDER BY id FOR SHARE',[unique]);
+  must(users.length===unique.length&&users.every(u=>!u.deleted_at),409,'Salah satu akun sudah tidak aktif.');
+}
 
 async function reserve(tx, order) {
   const ids = [order.item_id, order.offered_item_id].filter(Boolean);
@@ -34,6 +39,7 @@ async function release(tx, order) {
 export async function checkout(db, buyerId, itemId, configured) {
   return db.transaction(async (tx) => {
     const [item] = await lockItems(tx, [itemId]);
+    await activeUsers(tx,[buyerId,item.user_id]);
     const existing = await one(tx, "SELECT * FROM orders WHERE buyer_id=$1 AND item_id=$2 AND transaction_type='buy' AND status IN ('awaiting_payment','processing')", [buyerId,itemId]);
     if (existing) return existing;
     must(item.user_id !== buyerId, 400, 'Kamu tidak bisa membeli barang sendiri.');
@@ -48,6 +54,7 @@ export async function createOffer(db, userId, input) {
   return db.transaction(async (tx) => {
     const items = await lockItems(tx, [input.offered_item_id,input.requested_item_id]);
     const offered = items.find((i) => i.id===input.offered_item_id), requested = items.find((i) => i.id===input.requested_item_id);
+    await activeUsers(tx,[userId,requested.user_id]);
     must(offered.id !== requested.id && requested.user_id !== userId, 400, 'Tukar harus melibatkan dua barang dan dua pengguna berbeda.');
     must(offered.user_id === userId, 403, 'Kamu hanya bisa menawarkan barang milikmu.');
     must(items.every((i)=>i.status==='Tersedia') && requested.listing_type !== 'Jual', 409, 'Barang tidak tersedia untuk ditukar.');
@@ -64,6 +71,7 @@ export async function actOnOffer(db, userId, offerId, action, configured) {
     must(initial,404,'Penawaran tidak ditemukan.');
     must(action==='cancel' ? initial.offerer_id===userId : initial.recipient_id===userId,403,'Kamu tidak berhak mengubah penawaran ini.');
     const items = await lockItems(tx,[initial.offered_item_id,initial.requested_item_id]);
+    await activeUsers(tx,[initial.offerer_id,initial.recipient_id]);
     const offer = await one(tx,'SELECT * FROM offers WHERE id=$1 FOR UPDATE',[offerId]);
     must(offer.status==='pending',409,'Penawaran sudah diproses.');
     if (action !== 'accept') {

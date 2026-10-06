@@ -1,36 +1,34 @@
-import { useEffect,useState } from 'react';
+import { useEffect,useRef,useState,type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart,Bookmark,ArrowRight,ArrowsLeftRight,Infinity as InfinityIcon } from '@phosphor-icons/react';
+import { Heart,Bookmark,ArrowRight,ArrowsLeftRight,Infinity as InfinityIcon,CaretLeft,CaretRight,Warning } from '@phosphor-icons/react';
 import { api,ApiError } from './api';
 import { useAuth } from './auth-context';
-import { money,type Item } from './types';
-export function Brand(){return <Link to="/" className="brand" aria-label="Looply Home"><InfinityIcon size={34} weight="bold" aria-hidden="true"/><span>Looply</span></Link>;}
-export function Loading(){return <p className="empty" role="status">Memuat...</p>;}
-export function ErrorNotice({message}:{message:string}){return message?<p className="error" role="alert">{message}</p>:null;}
+import { money,itemApi,type Item } from './types';
+export function Brand(){return <Link to="/" className="brand" aria-label="Looply Home"><InfinityIcon size={32} weight="bold" aria-hidden="true"/><span>Looply</span></Link>;}
+export function Loading(){return <div className="loading-state" role="status"><span className="loading-dot"/>Memuat pilihanmu...</div>;}
+export function ErrorNotice({message}:{message:string}){return message?<p className="error" role="alert"><Warning size={20} aria-hidden="true"/>{message}</p>:null;}
+export function EmptyState({title,children,to,label}:{title:string;children:ReactNode;to?:string;label?:string}){return <div className="empty-state"><Bookmark size={32} aria-hidden="true"/><h2>{title}</h2><p>{children}</p>{to&&<Link className="button" to={to}>{label||'Jelajahi Looply'} <Arrow/></Link>}</div>;}
 export function useData<T>(path:string){
-  const [data,setData]=useState<T|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[version,setVersion]=useState(0);
-  const {user}=useAuth();
-  useEffect(()=>{
-    const controller=new AbortController();setLoading(true);setError('');
-    api<T>(path,{signal:controller.signal}).then(value=>{if(!controller.signal.aborted)setData(value);}).catch(error=>{if(!controller.signal.aborted)setError(error.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});
-    return ()=>controller.abort();
-  },[path,version,user?.id]);
-  return {data,error,loading,reload:()=>setVersion(v=>v+1)};
+ const [data,setData]=useState<T|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[version,setVersion]=useState(0);const {user}=useAuth();
+ useEffect(()=>{const controller=new AbortController();setLoading(true);setData(null);setError('');api<T>(path,{signal:controller.signal}).then(v=>{if(!controller.signal.aborted)setData(v);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[path,version,user?.id]);
+ return {data,error,loading,reload:()=>setVersion(v=>v+1)};
 }
-export function ItemActions({item,showCount=false}:{item:Item;showCount?:boolean}){
-  const {user}=useAuth();const [liked,setLiked]=useState(item.liked),[saved,setSaved]=useState(item.saved),[count,setCount]=useState(item.likes_count),[busy,setBusy]=useState(false),[error,setError]=useState('');
-  useEffect(()=>{setLiked(item.liked);setSaved(item.saved);setCount(item.likes_count);},[item.id,item.liked,item.saved,item.likes_count]);
-  async function toggle(kind:'likes'|'saves'){
-    if(!user){setError('Login untuk menyukai atau menyimpan barang.');return;}
-    const active=kind==='likes'?liked:saved;setBusy(true);setError('');
-    try{await api(`/listings/${item.id}/${kind}`,{method:active?'DELETE':'PUT'});const current=await api<Item>(`/listings/${item.id}`);setLiked(current.liked);setSaved(current.saved);setCount(current.likes_count);}
-    catch(error){setError((error as Error).message);}finally{setBusy(false);}
-  }
-  return <div className="item-actions"><button className="icon-button" type="button" aria-label={liked?'Batal suka':'Sukai barang'} aria-pressed={liked} disabled={busy} onClick={()=>void toggle('likes')}><Heart size={20} weight={liked?'fill':'regular'} aria-hidden="true"/></button>{showCount&&<small aria-live="polite">{count} suka</small>}<button className="icon-button" type="button" aria-label={saved?'Hapus dari simpanan':'Simpan barang'} aria-pressed={saved} disabled={busy} onClick={()=>void toggle('saves')}><Bookmark size={20} weight={saved?'fill':'regular'} aria-hidden="true"/></button>{error&&<span className="action-error" role="alert">{error} {!user&&<Link to="/login">Login</Link>}</span>}</div>;
+export function ItemActions({item,showCount=false,compact=false}:{item:Item;showCount?:boolean;compact?:boolean}){
+ const {user}=useAuth();const [liked,setLiked]=useState(item.liked),[saved,setSaved]=useState(item.saved),[count,setCount]=useState(item.likes_count),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ useEffect(()=>{setLiked(item.liked);setSaved(item.saved);setCount(item.likes_count);},[item.id,item.liked,item.saved,item.likes_count]);
+ async function toggle(kind:'likes'|'saves'){
+  if(!user){setError('Masuk untuk menyimpan favoritmu.');return;}
+  setBusy(true);setError('');try{await api(itemApi(item.id)+'/'+kind,{method:(kind==='likes'?liked:saved)?'DELETE':'PUT'});const current=await api<Item>(itemApi(item.id));setLiked(current.liked);setSaved(current.saved);setCount(current.likes_count);}catch(e){setError((e as Error).message);}finally{setBusy(false);}
+ }
+ return <div className={`item-actions ${compact?'compact-actions':''}`}>{!compact&&<><button className="icon-button" type="button" aria-label={liked?'Batal suka':'Sukai barang'} aria-pressed={liked} disabled={busy} onClick={()=>void toggle('likes')}><Heart size={21} weight={liked?'fill':'regular'} aria-hidden="true"/></button>{showCount&&<small aria-live="polite">{count} suka</small>}</>}<button className="icon-button" type="button" aria-label={saved?'Hapus dari simpanan':'Simpan barang'} aria-pressed={saved} disabled={busy} onClick={()=>void toggle('saves')}><Bookmark size={21} weight={saved?'fill':'regular'} aria-hidden="true"/></button>{error&&<span className="action-error" role="alert">{error} {!user&&<Link to="/login">Masuk</Link>}</span>}</div>;
 }
-export function ItemCard({item}:{item:Item}){return <article className="item-card"><Link to={`/items/${item.id}`} className="item-photo">{item.image?<img src={item.image} alt={item.title} loading="lazy" width="400" height="450"/>:<span>Foto belum tersedia</span>}</Link><div className="card-content"><div className="card-meta"><span>{item.condition_status} · {item.category}</span><span>{item.listing_type}</span></div><Link to={`/items/${item.id}`}><h3>{item.title}</h3></Link><div className="card-bottom"><strong>{money(item.price)}</strong><ItemActions item={item}/></div><Link className="seller" to={`/users/${item.user_id}`}>@{item.seller_username||item.seller_name}{item.seller_verified?' · Terverifikasi':''}</Link>{item.status!=='Tersedia'&&<p className="status">{item.status}</p>}</div></article>;}
-export function ItemGrid({items,empty='Belum ada barang yang tersedia.'}:{items:Item[];empty?:string}){return items.length?<div className="item-grid">{items.map(item=><ItemCard key={item.id} item={item}/>)}</div>:<p className="empty">{empty}</p>;}
+export function catalogImageSet(src:string|null){return src?.startsWith('/catalog/')?`${src.replace('.webp','-300.webp')} 300w, ${src.replace('.webp','-400.webp')} 400w, ${src} 600w`:undefined;}
+export function ItemCard({item}:{item:Item}){return <article className="item-card"><div className="item-image-wrap"><Link to={`/items/${item.id}`} className="item-photo">{item.image?<img src={item.image} srcSet={catalogImageSet(item.image)} sizes="(max-width: 767px) 44vw, (max-width: 1100px) 28vw, 22vw" alt={item.title} loading="lazy" decoding="async" width="400" height="500"/>:<span>Foto belum tersedia</span>}</Link><ItemActions compact item={item}/>{item.listing_type!=='Jual'&&<span className="photo-label"><ArrowsLeftRight size={14} aria-hidden="true"/>Bisa swap</span>}</div><div className="card-content"><div className="card-meta"><span>{item.brand||item.category}</span><span>{item.condition_status}</span></div><Link to={`/items/${item.id}`}><h3>{item.title}</h3></Link><div className="card-bottom"><strong>{item.listing_type==='Tukar'?'Untuk ditukar':money(item.price)}</strong><span>{item.size}</span></div><Link className="seller" to={`/users/${item.user_id}`}>@{item.seller_username||item.seller_name}{item.is_demo&&<span> · Contoh</span>}</Link>{item.status!=='Tersedia'&&<p className="status">{item.status}</p>}</div></article>;}
+export function ItemSkeleton(){return <article className="item-card card-skeleton" aria-hidden="true"><div className="item-photo"/><div className="card-content"><div className="skeleton-line"/><div className="skeleton-line"/><div className="skeleton-line short"/></div></article>;}
+export function ItemGrid({items,empty='Belum ada barang yang tersedia.'}:{items:Item[];empty?:string}){return items.length?<div className="item-grid">{items.map(item=><ItemCard key={item.id} item={item}/>)}</div>:<EmptyState title="Belum ada pilihan di sini" to="/catalog">{empty}</EmptyState>;}
+export function ProductRail({items,label}:{items:Item[];label:string}){const rail=useRef<HTMLDivElement>(null);return <><div className="rail-controls"><button className="icon-button" aria-label={`Geser ${label} ke kiri`} onClick={()=>rail.current?.scrollBy({left:-380,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}><CaretLeft size={20}/></button><button className="icon-button" aria-label={`Geser ${label} ke kanan`} onClick={()=>rail.current?.scrollBy({left:380,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})}><CaretRight size={20}/></button></div><div className="product-rail" ref={rail} aria-label={label}>{items.map(i=><ItemCard item={i} key={i.id}/>)}</div></>;}
 export function Avatar({user,size='large'}:{user:{name:string;avatar:string|null};size?:string}){return user.avatar?<img className={`avatar ${size}`} src={user.avatar} alt={`Foto profil ${user.name}`}/>:<span className={`avatar ${size}`} aria-hidden="true">{user.name.slice(0,1).toUpperCase()}</span>;}
 export function Arrow(){return <ArrowRight size={18} aria-hidden="true"/>;}
 export function SwapIcon(){return <ArrowsLeftRight size={22} aria-hidden="true"/>;}
 export function fieldError(error:unknown){return error instanceof ApiError?error.fields:{};}
+export function Field({name,label,error,hint,children}:{name:string;label:string;error?:string;hint?:string;children:ReactNode}){return <div className="field"><label htmlFor={name}>{label}</label>{children}{hint&&<small id={name+'-hint'}>{hint}</small>}{error&&<small className="field-error" id={name+'-error'} role="alert">{error}</small>}</div>;}

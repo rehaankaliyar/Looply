@@ -1,0 +1,44 @@
+{
+  "lighthouseVersion": "13.5.0",
+  "fetchTime": "2026-10-05T19:03:32.663Z",
+  "testedUrl": "http://127.0.0.1:3002/",
+  "formFactor": "mobile",
+  "throttlingMethod": "simulate",
+  "throttling": {
+    "rttMs": 150,
+    "throughputKbps": 1638.4,
+    "requestLatencyMs": 562.5,
+    "downloadThroughputKbps": 1474.5600000000002,
+    "uploadThroughputKbps": 675,
+    "cpuSlowdownMultiplier": 4
+  },
+  "scores": {
+    "performance": 93,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+  },
+  "metrics": {
+    "first-contentful-paint": {
+      "value": 1713.2832,
+      "unit": "millisecond"
+    },
+    "largest-contentful-paint": {
+      "value": 3018.0663999999997,
+      "unit": "millisecond"
+    },
+    "total-blocking-time": {
+      "value": 33,
+      "unit": "millisecond"
+    },
+    "cumulative-layout-shift": {
+      "value": 0.005661627191483876,
+      "unit": "unitless"
+    }
+  },
+  "limitations": [
+    "One local anonymous homepage run; not deployed field vitals or whole-product accessibility/SEO compliance.",
+    "LCP remains above the 2.5-second design target.",
+    "Full HTML/JSON reports are in the ignored tmp directory."
+  ]
+}

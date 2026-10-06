@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1",
+    "dev": "node server/dev.mjs",
+    "dev:frontend": "vite --host 127.0.0.1",
+    "db:seed": "node server/seed-discovery.mjs",
     "server": "node --watch server/index.mjs",
     "start": "node server/index.mjs",
     "db:migrate": "node server/migrate.mjs",
@@ -20,6 +22,7 @@
     "@react-three/fiber": "9.8.1",
     "@shadergradient/react": "2.4.20",
     "bcryptjs": "3.0.3",
+    "compression": "1.8.2",
     "cookie-parser": "1.4.7",
     "dotenv": "18.0.5",
     "express": "5.2.1",

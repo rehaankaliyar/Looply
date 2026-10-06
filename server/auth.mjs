@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { one } from './db.mjs';
 import { must } from './validation.mjs';
 
-export const publicUser = (u) => ({ id: u.id, name: u.name, username: u.username, bio: u.bio, avatar: u.avatar, is_verified: u.is_verified, created_at: u.created_at });
+export const publicUser = (u) => ({ id: u.id, name: u.name, username: u.username, bio: u.bio, avatar: u.avatar, is_verified: u.is_verified, created_at: u.created_at,preferences:u.preferences });
 export function authTools(db, config) {
   const hash = (token) => createHmac('sha256', config.authSecret).update(token).digest('hex');
   const csrf = (token) => hash(`csrf:${token}`);
@@ -13,7 +13,7 @@ export function authTools(db, config) {
     identify: async (req, _res, next) => {
       const token = req.cookies.looply_session;
       if (typeof token === 'string' && /^[a-f0-9]{64}$/.test(token)) {
-        req.user = await one(db, 'SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()', [hash(token)]);
+        req.user = await one(db, 'SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW() AND u.deleted_at IS NULL', [hash(token)]);
         if (req.user) req.csrf = csrf(token);
       }
       next();
@@ -29,11 +29,11 @@ export function authTools(db, config) {
       next();
     },
     require: (req, _res, next) => { must(req.user, 401, 'Silakan login untuk melanjutkan.'); next(); },
-    create: async (req, res, user) => {
-      await db.query('DELETE FROM sessions WHERE expires_at<=NOW()');
-      if (req.cookies.looply_session) await db.query('DELETE FROM sessions WHERE token_hash=$1', [hash(String(req.cookies.looply_session))]);
+    create: async (req, res, user, tx=db) => {
+      await tx.query('DELETE FROM sessions WHERE expires_at<=NOW()');
+      if (req.cookies.looply_session) await tx.query('DELETE FROM sessions WHERE token_hash=$1', [hash(String(req.cookies.looply_session))]);
       const token = randomBytes(32).toString('hex');
-      await db.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [hash(token),user.id]);
+      await tx.query("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES($1,$2,NOW()+INTERVAL '7 days')", [hash(token),user.id]);
       res.cookie('looply_session', token, cookie);
       return { user: { ...publicUser(user), email: user.email }, csrf: csrf(token) };
     },
