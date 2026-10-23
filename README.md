@@ -9,19 +9,20 @@ React + Vite marketplace with an Express API and PostgreSQL persistence. Buy, Sw
 | Layer | Technologies |
 | --- | --- |
 | Runtime/package manager | Node.js 24; npm (verified with 11.6.1); JavaScript ES modules. |
-| Frontend | React/React DOM 19.3.0, TypeScript 5.9.3, Vite 7.3.6, React Router DOM 7.18.4. |
+| Frontend | React/React DOM 19.3.0, TypeScript 5.9.3, Vite 7.3.7, React Router DOM 7.18.4. |
 | Styling/assets | Native responsive CSS, Poppins through @fontsource/poppins 5.3.0, Phosphor React icons 2.1.10, optimized WebP photographs. |
 | Homepage 3D | @react-three/fiber 9.8.1, Three.js 0.186.1, @shadergradient/react 2.4.20; procedural garments and static SVG fallback. |
 | HTTP backend | Express 5.2.1, dotenv 18.0.5, cookie-parser 1.4.7; compression 1.8.2 for public build responses. |
 | Database | PostgreSQL via pg 8.23.1 in production; disk-backed @electric-sql/pglite 0.5.8 for development/tests; tracked SQL migrations, parameterized queries and transactions. No ORM. |
 | Auth/validation | bcryptjs 3.0.3, Zod 4.6.5, persisted opaque cookie sessions, hashed session tokens, server ownership checks, CSRF/origin enforcement. |
+| Email/MFA | Nodemailer 10.1.7 durable SMTP outbox; OTPAuth 9.5.2 TOTP/recovery controls. SMTP awaits owner configuration. |
 | HTTP protection | Helmet 8.3.0, express-rate-limit 8.7.0; production secure-cookie/HTTPS/proxy configuration. |
 | Uploads | Multer 2.4.0 and Sharp 0.35.5; validated, metadata-stripped WebP files on persistent disk. |
 | Payments | Midtrans Snap via server-side Node fetch; SHA512 notification verification, independent provider status lookup and transactional order/reservation handling. |
 | Legacy import | mysql2 3.24.5 for explicit MySQL import only; preserved SQL dump/JSON import tooling. No MySQL runtime requirement for the deployed app. |
 | Testing/auditing | Node built-in test runner and HTTP/database integration tests; TypeScript compiler; Lighthouse 13.5.0 used as a temporary audit utility. |
 
-Deploy the built SPA and API together on a Node 24 host with PostgreSQL, persistent uploads and an HTTPS reverse proxy. This repository does not configure chat/email/shipping providers, a cloud deployment or a seller-payout service. Exact dependency versions are locked in package-lock.json.
+Deploy the built SPA and API together on a Node 24 host with PostgreSQL, persistent uploads and an HTTPS reverse proxy. Messaging is built in. External SMTP, courier, cloud hosting and seller-disbursement services are not provisioned. Exact dependency versions are locked in package-lock.json.
 
 ## Local development
 
@@ -47,7 +48,7 @@ Migrations run transactionally on startup and are tracked in `schema_migrations`
 
 Eight generated product photographs and one editorial image are optimized into `public/catalog` and `public/editorial`; provenance/prompt specifications are in `docs/image-assets.json`. The light-only palette, reference audit and skill application are recorded in `docs/redesign-audit.md`. Homepage-only React Three Fiber/Three.js/ShaderGradient remain lazy, with reduced-motion, data-saving, WebGL fallback, pause and offscreen suspension.
 
-Account overview uses actual listings/offers/orders/saves. Profile, email (password confirmed), listing preference and password updates persist server-side. Password changes revoke prior sessions. Deletion requires the current password and typed `HAPUS`, blocks active orders, archives listings, cancels pending offers, removes sessions/favorites and anonymizes the account. Financial history and associated listing records remain. Uploaded-file retention and formal policy still need an operator decision; see `docs/REMAINING-WORK.md`.
+Account overview uses actual listings/offers/orders/saves. Profile, email (password confirmed), listing preference and password updates persist server-side. Password changes revoke prior sessions. Deletion requires the current password and typed `HAPUS`, blocks active orders, archives listings, cancels pending offers, removes sessions/favorites and anonymizes the account. Financial history and associated listing records remain. Policy approval and the full retention schedule still need an operator decision. Authenticated export and gated orphan-upload cleanup exist; see `docs/OPERATIONS.md`.
 
 Registration requires `confirm_password`, validates strength and fields server-side, and returns duplicate email/username errors beside the relevant field. Account creation and session insertion share a transaction. Development proxy failures return JSON 503 rather than an opaque invalid-response message.
 
@@ -84,7 +85,7 @@ Copy additional original local images into `public/legacy-assets` before importi
 - Catalog search, category, condition, transaction type, price bounds, sorting and pagination query PostgreSQL. Likes and saves persist per account. Profiles/counts use real records.
 - Offers reference two real owned listings and optional integer rupiah cash. Recipients accept/reject; offerers can cancel pending offers. Acceptance atomically reserves both items and rejects competing offers. Pure swaps require both participants to confirm receipt.
 - Checkout snapshots the server price and atomically reserves an available listing. Repeated checkout returns the same active order. Payment-required orders cannot complete before trusted confirmation. Both participants confirm receipt to finish. History is private to participants.
-- Unpaid orders can be cancelled before submission to the provider, releasing reservations. After submission, use provider reconciliation. Confirmed or uncertain payments cannot be cancelled by a browser claim. Pickup/shipping arrangements are handled between participants; automated delivery, shipping charges and seller payouts are outside this implementation.
+- Unpaid orders can be cancelled before submission to the provider, releasing reservations. After submission, use provider reconciliation. Confirmed or uncertain payments cannot be cancelled by a browser claim. Pickup plans and private conversations are implemented. Courier booking, shipping charges and bank payouts are disabled.
 
 ## Midtrans Sandbox
 
@@ -96,7 +97,7 @@ The buyer's payment action submits the backend's order ID/amount to Snap, stores
 https://your-origin/api/payments/webhook
 ```
 
-The endpoint verifies SHA512 signatures, independently retrieves current provider status, checks order ID/currency/amount, and applies idempotent transactional updates. A return URL or browser success message never marks an order paid. Stale events cannot downgrade paid/failed states. Expiry/failure releases unpaid reservations; late settlement after release is rejected for manual provider reconciliation. Refund notifications retain sold/swapped item state. Refund initiation and payout automation are not implemented.
+The endpoint verifies SHA512 signatures, independently retrieves current provider status, checks order ID/currency/amount, and applies idempotent transactional updates. A return URL or browser success message never marks an order paid. Stale events cannot downgrade paid/failed states. Expiry/failure releases unpaid reservations; late settlement after release is rejected for manual provider reconciliation. Refund notifications retain sold/swapped item state. Audited full-refund initiation and durable reconciliation are implemented behind ENABLE_PROVIDER_REFUNDS; real sandbox validation is still required. Bank payout automation remains disabled.
 
 Snap page/payment expiry is 30 minutes from submission. Status lookup can have no payment status until a method is selected; the order stays unpaid. A definite provider validation/auth rejection permits retry/cancellation. Network timeouts or ambiguous failures block duplicate requests and require checking Midtrans before resolution. Abandoned Snap pages without a Core API status also require operator reconciliation; local timers never release uncertain payments.
 
@@ -117,3 +118,11 @@ npm run build
 Tests exercise temporary disk PostgreSQL databases, API-registered accounts, uploads/ownership, CSRF/privacy, persistent likes/saves, swap/cash transitions, duplicate checkout, signed/reconciled notifications, stale events, restart persistence and legacy import. Test data is isolated from application data. Browser QA checks Vite/API startup, production SPA routing, responsive screens, login/logout and stored offer acceptance. PostgreSQL server deployment and live payments need environment-specific verification.
 
 Legacy PHP runtime/configuration and obsolete built island bundles were removed after equivalents passed validation. SQL, images and the current visual implementation remain. Old catalog/product/auth/listing PHP URLs redirect within React; logout is an explicit protected POST.
+
+## Product operations and deployment handoff (22 October 2026)
+
+Messaging/private photos, actual notifications, support/moderation/audit roles, completed-transaction reviews, pickup quotes/plans, disputes/holds, refund reconciliation/ledger, session controls/MFA, queued recovery/email verification, paginated account tools/folders, swap matching, real-seller discovery/curation, server metadata/sitemap and consent-gated analytics now have persisted APIs and connected screens. Discovery examples remain isolated from operational workflows. Local pickup is enabled; integrated couriers are deferred by the owner. SMTP is intentionally unconfigured for the owner to set up.
+
+Use [the full technology/deployment inventory](docs/TECH-STACK.md), [operator runbook](docs/OPERATIONS.md), [current remaining work](docs/REMAINING-WORK.md) and [policy drafts](docs/policies/OPERATOR-DRAFT.md). Docker, Compose and PostgreSQL CI definitions are included. No public deployment, paid service, credit purchase or real financial transfer was performed.
+
+Additional commands: `npm run deploy:check`, `npm run admin:role -- --email registered@example.com --role admin --confirm-role-change`, `npm run backup -- --output NEW_DIRECTORY --quiesced`, and `npm run restore -- --input BACKUP --uploads-output NEW_DIRECTORY --confirm-empty-target`. Read the runbook first. Stop the local API before any CLI opens PGlite; PostgreSQL supports separate connections. Backup/restore requires server PostgreSQL client tools.

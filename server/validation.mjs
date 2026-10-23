@@ -6,7 +6,7 @@ export const passwordSchema=z.string().min(10,'Gunakan minimal 10 karakter.').ma
 export const registerSchema = z.object({ name: z.string().trim().min(2,'Nama lengkap minimal 2 karakter.').max(100,'Nama maksimal 100 karakter.'), username: z.string().trim().toLowerCase().regex(/^[a-z0-9_]{3,40}$/,'Gunakan 3 sampai 40 huruf kecil, angka, atau underscore.'),
   email: z.email('Masukkan alamat email yang valid.').max(150).toLowerCase(), password: passwordSchema,
   confirm_password:z.string().min(1,'Ulangi password kamu.') }).refine(value=>value.password===value.confirm_password,{path:['confirm_password'],message:'Konfirmasi password belum cocok.'});
-export const loginSchema = z.object({ email: z.email().max(150).toLowerCase(), password: z.string().min(1).max(72) });
+export const loginSchema = z.object({ email:z.email().max(150).toLowerCase(),password:z.string().min(1).max(72),otp:z.string().trim().max(30).optional() });
 export const listingSchema = z.object({ title: z.string().trim().min(3).max(150), description: z.string().trim().min(10).max(5000),
   price: rupiah, category: z.enum(categories), condition_status: z.enum(['Baru','Bekas']), listing_type: z.enum(['Jual','Tukar','Jual & Tukar']),
   status: z.enum(['Draft','Tersedia']).default('Tersedia'),

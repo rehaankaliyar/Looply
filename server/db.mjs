@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 export async function openDatabase(config) {
   let db, lockPath;
   if (config.databaseUrl) {
+    if(config.databaseSchema&&!/^[a-z][a-z0-9_]{2,80}$/.test(config.databaseSchema))throw new Error('Invalid database schema.');
     const pool = new pg.Pool({ connectionString: config.databaseUrl, max: 10, connectionTimeoutMillis: 5000,
-      ssl: config.pgSsl ? { rejectUnauthorized: true } : false });
+      ssl: config.pgSsl ? { rejectUnauthorized: true } : false,options:config.databaseSchema?'-c search_path='+config.databaseSchema:undefined });
     db = {
       query: (sql, args) => pool.query(sql, args),
       transaction: async (fn) => {

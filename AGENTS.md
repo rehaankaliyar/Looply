@@ -24,3 +24,10 @@
 - npm run db:migrate; npm run db:import imports an explicitly configured legacy MySQL source, original SQL dump or exported JSON snapshot. Read README first; never silently overwrite identifiers.
 - .env.example documents PORT/HOST/APP_ORIGIN/DATABASE_URL/PG_SSL/DATA_DIR/AUTH_SECRET/COOKIE_SECURE/MIDTRANS_SERVER_KEY/MIDTRANS_CLIENT_KEY/MIDTRANS_IS_PRODUCTION/LEGACY_MYSQL_URL. Production requires secrets/secure origin; local auth secret generated on disk and ignored by Git.
 - Never commit/log secrets or trust frontend authorization/payment success. Delete PHP only after equivalent features are tested. Preserve useful original SQL/assets and comparison docs.
+
+## Product operations
+- Local pickup only is approved. Courier booking/tracking is explicitly deferred. SMTP provisioning belongs to the owner; no purchases/credits or real financial transfers are authorized by the current implementation run.
+- Messaging/photos, notifications, support, reports, reviews, disputes, audit/roles, MFA/session controls, recovery/outbox, folders/curation/matching and paginated account tools are persisted. Scope every private read/write to participants/owners or audited staff evidence. Public registration/profile updates never grant roles.
+- Provider worker leases/retries must preserve uncertain reservations; refund retries retain the original provider key and require admin reauthentication (production MFA). Ledger entries are accounting only, never a payout claim. Bank disbursement stays disabled until provider and commercial policy exist.
+- Stable DATA_ENCRYPTION_KEY protects MFA, pending mail tokens and pickup details. Never rotate it without a re-encryption plan. Retention/analytics require explicit policy flags and user consent where applicable; historical evidence must remain referenced.
+- Read docs/OPERATIONS.md before deployment/role changes/backups. Run npm run deploy:check for the external prerequisites, not as proof of live provider validation. Isolated operations tests optionally use TEST_DATABASE_URL (localhost looply_test only).

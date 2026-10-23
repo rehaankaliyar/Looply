@@ -6,3 +6,6 @@ tmp/
 dist/
 .env.*
 !.env.example
+
+backups/
+.playwright-mcp/

@@ -35,6 +35,8 @@ export function paymentService(config, transport = fetch) {
       return { token: data.token, url: data.redirect_url };
     },
     status: (orderId) => request(`${api}/v2/${encodeURIComponent(orderId)}/status`),
+    expire:(orderId)=>request(`${api}/v2/${encodeURIComponent(orderId)}/expire`,{}),
+    refund:(orderId,body)=>request(`${api}/v2/${encodeURIComponent(orderId)}/refund`,body),
     verify: (body) => {
       must(configured, 503, 'Midtrans belum dikonfigurasi.');
       must(typeof body.order_id === 'string' && typeof body.status_code === 'string' && typeof body.gross_amount === 'string' && /^\d+(\.\d{2})?$/.test(body.gross_amount), 400, 'Notifikasi tidak valid.');
@@ -47,6 +49,7 @@ export function paymentService(config, transport = fetch) {
 export function paymentState(data) {
   if (data.transaction_status === 'settlement' || (data.transaction_status === 'capture' && data.fraud_status === 'accept')) return 'paid';
   if (['deny','cancel','expire','failure'].includes(data.transaction_status)) return 'failed';
-  if (['refund','partial_refund'].includes(data.transaction_status)) return 'refunded';
+  if(data.transaction_status==='partial_refund')return 'partially_refunded';
+  if(data.transaction_status==='refund')return 'refunded';
   return 'pending';
 }

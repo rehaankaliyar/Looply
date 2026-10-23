@@ -13,7 +13,11 @@
     "db:import": "node server/import-legacy.mjs",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "admin:role": "node server/admin-cli.mjs",
+    "deploy:check": "node server/readiness.mjs",
+    "backup": "node server/backup.mjs backup",
+    "restore": "node server/backup.mjs restore"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.5.8",
@@ -30,6 +34,8 @@
     "helmet": "8.3.0",
     "multer": "2.4.0",
     "mysql2": "3.24.5",
+    "nodemailer": "10.1.7",
+    "otpauth": "9.5.2",
     "pg": "8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -43,6 +49,9 @@
     "@types/react-dom": "^19.2.0",
     "@types/three": "^0.186.0",
     "typescript": "~5.9.3",
-    "vite": "~7.3.1"
+    "vite": "7.3.7"
+  },
+  "engines": {
+    "node": ">=24 <25"
   }
 }

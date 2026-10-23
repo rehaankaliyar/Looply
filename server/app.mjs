@@ -16,14 +16,25 @@ import { discoveryRoutes,demoSelect } from './discovery.mjs';
 import { accountRoutes } from './account.mjs';
 import { itemSelect, checkout, createOffer, actOnOffer, actOnOrder, applyPayment, lockItems,activeUsers } from './marketplace.mjs';
 import { paymentService } from './payments.mjs';
+import { mailService,queueAccountMail } from './mail.mjs';
+import { identityRoutes,consumeMfa } from './identity.mjs';
+import { communityRoutes } from './community.mjs';
+import { fulfillmentRoutes } from './fulfillment.mjs';
+import { accountToolRoutes } from './account-tools.mjs';
+import { dataLifecycleRoutes } from './data-lifecycle.mjs';
+import { publicRoutes } from './seo.mjs';
+import { activeTrader } from './operations-common.mjs';
 
 export async function createApp(db, config, services = {}) {
   const app = express();
   const payments = services.payments || paymentService(config);
+  const mailer=services.mailer||mailService(config);
+  app.locals.services={payments,mailer,config};
   const auth = authTools(db,config);
   const uploadDir = resolve(config.dataDir,'uploads');
   await mkdir(uploadDir,{recursive:true});
   app.disable('x-powered-by');
+  app.use((req,res,next)=>{const started=Date.now();req.requestId=randomUUID();res.setHeader('X-Request-Id',req.requestId);res.on('finish',()=>{if(config.loggingEnabled)(services.log||console.log)(JSON.stringify({request_id:req.requestId,method:req.method,path:req.originalUrl.split('?')[0].slice(0,240),status:res.statusCode,duration_ms:Date.now()-started}));});next();});
   if(config.trustProxy) app.set('trust proxy',config.trustProxy);
   app.use(helmet({ strictTransportSecurity:config.production?{maxAge:31536000,includeSubDomains:false}:false, contentSecurityPolicy:{ directives:{
     defaultSrc:["'self'"], scriptSrc:["'self'"], styleSrc:["'self'"], imgSrc:["'self'",'https:','data:'],
@@ -36,20 +47,23 @@ export async function createApp(db, config, services = {}) {
     res.setHeader('Content-Type','image/webp'); res.setHeader('Content-Security-Policy',"default-src 'none'");
   }}));
   app.use('/legacy-assets',express.static(resolve('public/legacy-assets'),{dotfiles:'deny',index:false}));
-  app.use('/api',rateLimit({windowMs:60000,limit:200,standardHeaders:'draft-8',legacyHeaders:false,message:{message:'Terlalu banyak permintaan. Coba lagi sebentar.'}}));
   app.use('/api',(_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
+  app.use('/api',rateLimit({windowMs:60000,limit:200,standardHeaders:'draft-8',legacyHeaders:false,message:{message:'Terlalu banyak permintaan. Coba lagi sebentar.'}}));
   app.use('/api',auth.identify,auth.guard);
   const api=express.Router();
   const requireUser=auth.require;
   const uuid=(value)=>z.uuid().parse(value);
   const authLimit=rateLimit({windowMs:15*60000,limit:20,standardHeaders:'draft-8',legacyHeaders:false,message:{message:'Terlalu banyak percobaan login. Coba lagi nanti.'}});
   api.get('/health',async(_req,res)=>{ await db.query('SELECT 1'); res.json({status:'ok',database:'postgresql',paymentsConfigured:payments.configured}); });
+  api.get('/health/live',(_req,res)=>res.json({status:'ok'}));
+  api.get('/public/config',(_req,res)=>res.json({operator:config.operatorName||'Looply',support_email:config.supportEmail||'',country:'ID',delivery_model:'pickup',courier_enabled:false,mail_configured:mailer.configured,payments_configured:payments.configured,refunds_enabled:Boolean(config.refundsEnabled&&payments.configured),payouts_enabled:false,legal_approved:Boolean(config.legalApproved),analytics_enabled:Boolean(config.analyticsEnabled&&config.legalApproved)}));
   api.get('/auth/session',(req,res)=>{res.setHeader('Cache-Control','no-store');res.json({user:req.user?{...publicUser(req.user),email:req.user.email}:null,csrf:req.csrf||null});});
   api.post('/auth/register',authLimit,async(req,res)=>{
     const input=registerSchema.parse(req.body);
     const hashed=await passwordHash(input.password);
     const session=await db.transaction(async(tx)=>{
       const user=await one(tx,'INSERT INTO users(name,username,email,password) VALUES($1,$2,$3,$4) RETURNING *',[input.name,input.username,input.email,hashed]);
+      if(mailer.configured)await queueAccountMail(tx,config,user,'verify');
       return auth.create(req,res,user,tx);
     });
     res.status(201).json(session);
@@ -61,16 +75,21 @@ export async function createApp(db, config, services = {}) {
     const hash=user?.password || '$2b$12$9X/Z/qRV8ddOdylPPOIk3uNlcaNErpoZ17PX2TwPUusPBFLUUW/vm';
     const valid=await checkPassword(input.password,hash);
     must(user&&valid,401,'Email atau password salah.');
-    res.json(await auth.create(req,res,user));
+    const session=await db.transaction(async tx=>{const fresh=await one(tx,'SELECT * FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE',[user.id]);must(fresh&&fresh.password===user.password,401,'Sesi berubah. Masuk kembali.');await consumeMfa(tx,config,fresh,input.otp);return auth.create(req,res,fresh,tx);});res.json(session);
   });
   api.post('/auth/logout',async(req,res)=>{await auth.logout(req,res);res.json({user:null,csrf:null});});
   discoveryRoutes(api,db,requireUser);
-  accountRoutes(api,db,auth);
+  identityRoutes(api,db,config,auth,mailer);
+  communityRoutes(api,db,config,auth,mailer);
+  fulfillmentRoutes(api,db,config,auth,payments);
+  accountToolRoutes(api,db,config,auth);
+  dataLifecycleRoutes(api,db,config,auth);
+  accountRoutes(api,db,auth,config);
   api.get('/categories',(_req,res)=>res.json(categories));
   api.get('/listings',async(req,res)=>{
     const input=z.object({search:z.string().max(150).default(''),category:z.enum(categories).optional(),condition:z.enum(['Baru','Bekas']).optional(),type:z.enum(['Jual','Tukar','Jual & Tukar']).optional(),
       min:z.coerce.number().min(0).optional(),max:z.coerce.number().min(0).optional(),sort:z.enum(['newest','price_low','price_high']).default('newest'),page:z.coerce.number().int().min(1).max(100000).default(1),limit:z.coerce.number().int().min(1).max(24).default(12)}).parse(req.query);
-    const args=[req.user?.id||0];let where=" WHERE i.status='Tersedia'";
+    const args=[req.user?.id||0];let where=" WHERE i.status='Tersedia' AND i.hidden_at IS NULL AND EXISTS(SELECT 1 FROM users owner WHERE owner.id=i.user_id AND owner.deleted_at IS NULL AND owner.suspended_at IS NULL)";
     const add=(sql,value)=>{args.push(value);where+=' AND '+sql.replace('?',`$${args.length}`);};
     if(input.search)add("(i.title ILIKE ? ESCAPE '\\' OR i.description ILIKE ? ESCAPE '\\')",`%${input.search.replace(/[\\%_]/g,'\\$&')}%`);
     // A search term is reused in both columns; no raw query fragments come from users.
@@ -86,15 +105,15 @@ export async function createApp(db, config, services = {}) {
     res.json({items:listings,total:total.total,page:input.page,pages:Math.ceil(total.total/input.limit)});
   });
   api.get('/listings/:id',async(req,res)=>{
-    const item=await one(db,itemSelect+' WHERE i.id=$2 AND (i.status NOT IN (\'Draft\',\'Diarsipkan\') OR i.user_id=$1)',[req.user?.id||0,id.parse(req.params.id)]);
+    const item=await one(db,itemSelect+' WHERE i.id=$2 AND (i.user_id=$1 OR (i.status NOT IN (\'Draft\',\'Diarsipkan\') AND i.hidden_at IS NULL AND u.deleted_at IS NULL AND u.suspended_at IS NULL) OR EXISTS(SELECT 1 FROM orders x WHERE (x.item_id=i.id OR x.offered_item_id=i.id) AND (x.buyer_id=$1 OR x.seller_id=$1)))',[req.user?.id||0,id.parse(req.params.id)]);
     must(item,404,'Barang tidak ditemukan.');res.json(item);
   });
   const verifyImages=async(tx,userId,images,existing=[])=>{
     for(const path of images){
-      must(existing.includes(path)||await one(tx,'SELECT path FROM uploads WHERE path=$1 AND user_id=$2',[path,userId]),403,'Gunakan foto yang kamu unggah sendiri.');
+      must(existing.includes(path)||await one(tx,'SELECT path FROM uploads WHERE path=$1 AND user_id=$2 FOR SHARE',[path,userId]),403,'Gunakan foto yang kamu unggah sendiri.');
     }
   };
-  api.post('/listings',requireUser,async(req,res)=>{
+  api.post('/listings',requireUser,async(req,res)=>{activeTrader(req);
     const input=listingSchema.parse(req.body);
     const item=await db.transaction(async(tx)=>{
       await verifyImages(tx,req.user.id,input.images);
@@ -103,7 +122,7 @@ export async function createApp(db, config, services = {}) {
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14,$15) RETURNING *`,[req.user.id,input.title,input.description,input.price,input.category,input.condition_status,input.listing_type,input.status,input.images[0],JSON.stringify(input.images),input.brand,input.size,input.subcategory,input.audience,input.style]);
     });res.status(201).json(item);
   });
-  api.patch('/listings/:id',requireUser,async(req,res)=>{
+  api.patch('/listings/:id',requireUser,async(req,res)=>{activeTrader(req);
     const input=listingSchema.parse(req.body);
     const item=await db.transaction(async(tx)=>{
       const [existing]=await lockItems(tx,[id.parse(req.params.id)]);
@@ -125,7 +144,7 @@ export async function createApp(db, config, services = {}) {
   });
   for(const kind of ['likes','saves']){
     api.put(`/listings/:id/${kind}`,requireUser,async(req,res)=>{
-      const item=await one(db,"SELECT id FROM items WHERE id=$1 AND status NOT IN ('Draft','Diarsipkan')",[id.parse(req.params.id)]);
+      const item=await one(db,"SELECT i.id FROM items i JOIN users u ON u.id=i.user_id WHERE i.id=$1 AND i.status NOT IN ('Draft','Diarsipkan') AND i.hidden_at IS NULL AND u.deleted_at IS NULL AND u.suspended_at IS NULL",[id.parse(req.params.id)]);
       must(item,404,'Barang tidak ditemukan.');
       await db.query(`INSERT INTO ${kind}(user_id,item_id) VALUES($1,$2) ON CONFLICT DO NOTHING`,[req.user.id,item.id]);res.json({active:true});
     });
@@ -134,18 +153,17 @@ export async function createApp(db, config, services = {}) {
     });
   }
   api.get('/me/listings',requireUser,async(req,res)=>res.json(await rows(db,itemSelect+' WHERE i.user_id=$1 ORDER BY i.created_at DESC,i.id DESC LIMIT 100',[req.user.id])));
-  api.get('/me/saved',requireUser,async(req,res)=>res.json([...(await rows(db,itemSelect+" WHERE i.status NOT IN ('Draft','Diarsipkan') AND EXISTS(SELECT 1 FROM saves s WHERE s.user_id=$1 AND s.item_id=i.id) ORDER BY i.created_at DESC LIMIT 100",[req.user.id])),...(await rows(db,demoSelect+' WHERE EXISTS(SELECT 1 FROM discovery_saves x WHERE x.user_id=$1 AND x.item_slug=i.slug) ORDER BY i.featured_rank LIMIT 100',[req.user.id]))]));
+  api.get('/me/saved',requireUser,async(req,res)=>res.json([...(await rows(db,itemSelect+" WHERE i.status NOT IN ('Draft','Diarsipkan') AND i.hidden_at IS NULL AND u.deleted_at IS NULL AND u.suspended_at IS NULL AND EXISTS(SELECT 1 FROM saves s WHERE s.user_id=$1 AND s.item_id=i.id) ORDER BY i.created_at DESC LIMIT 100",[req.user.id])),...(await rows(db,demoSelect+' WHERE EXISTS(SELECT 1 FROM discovery_saves x WHERE x.user_id=$1 AND x.item_slug=i.slug) ORDER BY i.featured_rank LIMIT 100',[req.user.id]))]));
   api.get('/users/:id',async(req,res)=>{
-    const user=await one(db,'SELECT id,name,username,bio,avatar,is_verified,created_at FROM users WHERE id=$1 AND deleted_at IS NULL',[id.parse(req.params.id)]);
+    const user=await one(db,'SELECT id,name,username,bio,avatar,location,is_verified,created_at FROM users WHERE id=$1 AND deleted_at IS NULL AND suspended_at IS NULL',[id.parse(req.params.id)]);
     must(user,404,'Profil tidak ditemukan.');
-    const items=await rows(db,itemSelect+" WHERE i.user_id=$2 AND i.status='Tersedia' ORDER BY i.created_at DESC LIMIT 100",[req.user?.id||0,user.id]);
+    const items=await rows(db,itemSelect+" WHERE i.user_id=$2 AND i.status='Tersedia' AND i.hidden_at IS NULL ORDER BY i.created_at DESC LIMIT 100",[req.user?.id||0,user.id]);
     const history=await one(db,"SELECT COUNT(*)::int AS completed FROM orders WHERE status='completed' AND (seller_id=$1 OR buyer_id=$1)",[user.id]);
     res.json({...user,items,completed_transactions:history.completed});
   });
   api.patch('/me/profile',requireUser,async(req,res)=>{
-    const input=z.object({name:z.string().trim().min(2).max(100),username:z.string().toLowerCase().regex(/^[a-z0-9_]{3,40}$/),bio:z.string().trim().max(500),avatar:z.string().regex(/^\/uploads\/[a-f0-9-]{36}\.webp$/).nullable().optional()}).parse(req.body);
-    if(input.avatar)await verifyImages(db,req.user.id,[input.avatar]);
-    const user=await one(db,'UPDATE users SET name=$2,username=$3,bio=$4,avatar=$5 WHERE id=$1 RETURNING *',[req.user.id,input.name,input.username,input.bio,input.avatar===undefined?req.user.avatar:input.avatar]);
+    const input=z.object({name:z.string().trim().min(2).max(100),username:z.string().toLowerCase().regex(/^[a-z0-9_]{3,40}$/),bio:z.string().trim().max(500),location:z.string().trim().max(100).optional(),avatar:z.string().regex(/^\/uploads\/[a-f0-9-]{36}\.webp$/).nullable().optional()}).parse(req.body);
+    const user=await db.transaction(async tx=>{if(input.avatar)await verifyImages(tx,req.user.id,[input.avatar]);return one(tx,'UPDATE users SET name=$2,username=$3,bio=$4,avatar=$5,location=$6 WHERE id=$1 RETURNING *',[req.user.id,input.name,input.username,input.bio,input.avatar===undefined?req.user.avatar:input.avatar,input.location??req.user.location]);});
     res.json({...publicUser(user),email:user.email});
   });
   const uploader=multer({storage:multer.memoryStorage(),limits:{fileSize:5*1024*1024,files:4,fields:0},fileFilter:(_req,file,cb)=>cb(null,['image/jpeg','image/png','image/webp'].includes(file.mimetype))});
@@ -181,9 +199,9 @@ export async function createApp(db, config, services = {}) {
   api.get('/orders',requireUser,async(req,res)=>res.json((await rows(db,orderSelect+' WHERE o.buyer_id=$1 OR o.seller_id=$1 ORDER BY o.created_at DESC LIMIT 100',[req.user.id])).map(o=>safeOrder(o,req.user.id))));
   api.get('/orders/:id',requireUser,async(req,res)=>{
     const order=await one(db,orderSelect+' WHERE o.id=$1 AND (o.buyer_id=$2 OR o.seller_id=$2)',[uuid(req.params.id),req.user.id]);
-    must(order,404,'Transaksi tidak ditemukan.');res.setHeader('Cache-Control','no-store');res.json(safeOrder(order,req.user.id));
+    must(order,404,'Transaksi tidak ditemukan.');order.active_dispute_id=(await one(db,"SELECT id FROM disputes WHERE order_id=$1 AND status IN ('open','investigating')",[order.id]))?.id||null;res.setHeader('Cache-Control','no-store');res.json(safeOrder(order,req.user.id));
   });
-  api.post('/checkout',requireUser,async(req,res)=>res.status(201).json(await checkout(db,req.user.id,id.parse(req.body.item_id),payments.configured)));
+  api.post('/checkout',requireUser,async(req,res)=>res.status(201).json(await checkout(db,req.user.id,id.parse(req.body.item_id),payments.configured,{quoteId:req.body.quote_id?uuid(req.body.quote_id):undefined})));
   api.post('/orders/:id/confirm',requireUser,async(req,res)=>res.json(safeOrder(await actOnOrder(db,req.user.id,uuid(req.params.id),'confirm'),req.user.id)));
   api.post('/orders/:id/cancel',requireUser,async(req,res)=>res.json(safeOrder(await actOnOrder(db,req.user.id,uuid(req.params.id),'cancel'),req.user.id)));
   api.post('/orders/:id/payment',requireUser,async(req,res)=>{
@@ -226,6 +244,7 @@ export async function createApp(db, config, services = {}) {
     await stat(resolve(dist,'index.html'));
     // Compress public build files only; private APIs retain their existing policy.
     app.use(compression());
+    publicRoutes(app,db,config);
     app.use(express.static(dist,{index:false,dotfiles:'deny',maxAge:'1d',setHeaders:(res,path)=>{
       if(/[/\\]assets[/\\]/.test(path))res.setHeader('Cache-Control','public,max-age=31536000,immutable');
       else if(path.endsWith('.html'))res.setHeader('Cache-Control','no-cache');
@@ -241,7 +260,7 @@ export async function createApp(db, config, services = {}) {
     if(error instanceof multer.MulterError)return res.status(400).json({message:'Maksimal 4 foto, masing-masing 5 MB.'});
     const status=error.status||500;
     if(status>=500&&!error.status)console.error('API error:',error.code||error.name);
-    res.status(status).json({message:error.status?error.message:'Terjadi kesalahan server. Coba lagi nanti.'});
+    res.status(status).json({message:error.status?error.message:'Terjadi kesalahan server. Coba lagi nanti.',fields:error.fields,request_id:_req.requestId});
   });
   return app;
 }

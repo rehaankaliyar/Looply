@@ -6,6 +6,7 @@ import '@fontsource/poppins/latin-600.css';
 import '@fontsource/poppins/latin-700.css';
 import '../assets/homepage.css';
 import './styles.css';
+import './operations.css';
 import { AuthProvider } from './auth-context';
 import App from './App';
 document.body.classList.add('looply-home');
