@@ -1,0 +1,11 @@
+node_modules/
+.env
+tmp/
+*.log
+.data/
+dist/
+.env.*
+!.env.example
+
+backups/
+.playwright-mcp/

@@ -1,0 +1,51 @@
+{
+  "date": "2026-10-22",
+  "environment": "Local production bundle, isolated QA PGlite database, Chrome, no providers enabled",
+  "lighthouse_version": "13.5.0",
+  "scores": {
+    "performance": 95,
+    "accessibility": 100,
+    "best-practices": 100,
+    "seo": 100
+  },
+  "metrics": {
+    "first-contentful-paint": {
+      "value": 1722.6069000000002,
+      "display": "1.7 s"
+    },
+    "largest-contentful-paint": {
+      "value": 2800.062075,
+      "display": "2.8 s"
+    },
+    "total-blocking-time": {
+      "value": 87,
+      "display": "90 ms"
+    },
+    "cumulative-layout-shift": {
+      "value": 0.005661627191483876,
+      "display": "0.006"
+    }
+  },
+  "responsive_axe": {
+    "checks": 40,
+    "widths": [
+      375,
+      768,
+      1024,
+      1440
+    ],
+    "tags": [
+      "wcag2a",
+      "wcag2aa",
+      "wcag21aa"
+    ],
+    "violations": 0,
+    "overflows": 0,
+    "runtime_errors": []
+  },
+  "limits": [
+    "Local simulation, not field vitals or real mobile GPU testing",
+    "Not a complete assistive-technology or WCAG compliance assessment",
+    "Server PostgreSQL/container/backup restore and live providers not verified"
+  ]
+}

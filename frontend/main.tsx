@@ -1,0 +1,13 @@
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import '@fontsource/poppins/latin-400.css';
+import '@fontsource/poppins/latin-500.css';
+import '@fontsource/poppins/latin-600.css';
+import '@fontsource/poppins/latin-700.css';
+import '../assets/homepage.css';
+import './styles.css';
+import './operations.css';
+import { AuthProvider } from './auth-context';
+import App from './App';
+document.body.classList.add('looply-home');
+createRoot(document.getElementById('root')!).render(<BrowserRouter><AuthProvider><App/></AuthProvider></BrowserRouter>);

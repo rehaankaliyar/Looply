@@ -1,0 +1,27 @@
+{
+  "generator": "Built-in image_gen",
+  "purpose": "Illustrative discovery content only",
+  "sources": {
+    "community": "exec-28b71e54-b2e8-4b86-9917-cfa420c07c91.png",
+    "jacket": "exec-20c09eef-1a3c-42ed-9bcf-d20eb508da2d.png",
+    "denim": "exec-2fef2306-15c5-408f-a10e-8dabf62ee2d5.png",
+    "bag": "exec-316fbcc4-58ad-49c6-9dc2-f127ceebf20f.png",
+    "shirt": "exec-2b5da444-5879-4783-8b48-2e8213c6bb1f.png",
+    "sneaker": "exec-a3e28219-21f6-4552-8eb6-d143886a1949.png",
+    "dress": "exec-cbaa7644-d206-4387-b7e5-8b8c64c43aa5.png",
+    "knit": "exec-4a92079f-37b1-4386-8667-02c8a20f7c0e.png",
+    "cap": "exec-9d91a5e4-8007-4d12-8e18-c5102085ce73.png"
+  },
+  "promptStyle": "Individual 4:5 resale product photography, entire item visible, warm #F7F6EF studio backdrop, soft daylight, realistic texture, no logos/text/watermarks",
+  "subjects": {
+    "jacket": "forest-green cotton chore jacket",
+    "denim": "faded straight-leg denim",
+    "bag": "vintage leather shoulder bag",
+    "shirt": "ivory oversized cotton shirt",
+    "sneaker": "cream retro sneakers with green trim",
+    "dress": "charcoal floral slip dress",
+    "knit": "sage cable-knit cardigan",
+    "cap": "washed charcoal cap",
+    "community": "Two adult Indonesian friends browsing a vintage clothing rail in a sunlit courtyard; forest green/ivory outfits, candid landscape editorial"
+  }
+}

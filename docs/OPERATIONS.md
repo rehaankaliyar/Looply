@@ -1,0 +1,57 @@
+# Looply deployment and operations
+
+Scope: one Node 24 API process, PostgreSQL 17, durable local uploads, same-origin SPA/API, an HTTPS reverse proxy. Local pickup is enabled. Courier booking/tracking and bank payouts are disabled. SMTP provisioning belongs to the owner. Nothing in this repository provisions paid infrastructure or purchases credits.
+
+## First staging deployment
+
+1. Run `npm ci`, `npm test`, `npm run build`. Use Node 24. CI defines an isolated PostgreSQL 17 service; its `TEST_DATABASE_URL` never points at the application database.
+2. Copy `.env.example` to a private `.env` or use your host's secret store. Set production `DATABASE_URL`, HTTPS `APP_ORIGIN`, `HOST`, stable random `AUTH_SECRET` and `DATA_ENCRYPTION_KEY` (at least 32 characters each), `SUPPORT_EMAIL` and `COOKIE_SECURE=true`. Never expose secrets through `VITE_*`, screenshots, tickets or logs.
+3. Provision PostgreSQL and a persistent `DATA_DIR/uploads` volume. The runtime user must own the data directory. Keep the database and API on a private network. Set `PG_SSL=true` where certificate-verified database TLS is required. Set `TRUST_PROXY_HOPS` only to match your actual proxy chain. The default trusts no proxy.
+4. Stop old writers, take a backup, then run `npm run db:migrate`. Startup also applies tracked migrations transactionally. Do not edit an applied migration. Keep `database/looply.sql` and comparison documents. Import legacy accounts only with the explicit importer into an empty database.
+5. Start `npm start`, check `/api/health/live` and `/api/health`, and run `npm run deploy:check`. A failed readiness report is expected until external and policy prerequisites are fulfilled. It does not send email, call payment APIs or grant roles.
+6. Register the real operator through the normal app. Assign privileges explicitly: `npm run admin:role -- --email registered@example.com --role admin --confirm-role-change`. No business/support email is automatically promoted. The command revokes that user's sessions and records an audit event. Stop the API first when using PGlite. Sign in again and enable MFA in Keamanan.
+7. Test real staging flows with test accounts, not public discovery examples. Check public images, private attachment isolation, swap reservations, dispute holds, mail recovery, logs and backup restore. Do not mark real funds paid using browser or SQL edits.
+
+`Dockerfile` builds the Vite output in Node 24 and runs the API as the non-root `node` user. `compose.yaml` includes PostgreSQL 17 and persistent database/upload volumes. Set `POSTGRES_PASSWORD` and a matching URL-encoded `DATABASE_URL` whose hostname is `postgres`; provide your HTTPS origin and secrets. Use `docker compose config --quiet` to validate without printing secrets, then `docker compose up --build -d`. Ports bind to host loopback for a local TLS proxy. Compose is a starting topology, not an automatically deployed public site. The local Docker daemon was unavailable during this implementation; container builds and server-PostgreSQL restore drills still require execution.
+
+## Worker, monitoring and incidents
+
+`server/index.mjs` runs the operations worker every minute by default (`JOBS_ENABLED=true`). Claims and leases are persisted; one tick expires up to 25 unsubmitted reservations and 25 pending offers, reconciles one due provider payment, processes one refund and sends up to ten queued emails. Retry/backoff preserves uncertain reservations. Capacity is intentionally bounded for a single instance; monitor queue age before increasing throughput. Never add more API processes until storage and distributed rate limits are designed.
+
+Monitor database health, API 5xx/latency, worker `last_finished` freshness (three minutes), oldest outbox age, unresolved operational issues, database/upload disk capacity and backup age through your chosen host monitor. No external monitoring service is provisioned. Admin Ruang petugas exposes issues, refund states, worker heartbeat and audit records. `REQUEST_LOGGING=true` emits JSON request IDs, method, path without query, status and duration; it excludes request bodies, cookies, authorization headers and tokens. Route IDs may remain personal metadata, so restrict access to logs. API errors return an `X-Request-Id` support reference. Preserve this reference when reporting a failure.
+
+On a database outage: stop write traffic, preserve the volume and logs, restore connectivity, check worker recovery and inspect issues. On an ambiguous payment/refund: keep the reservation/hold, inspect Midtrans independently and reconcile the authoritative provider status. Acknowledging an issue only closes its operational alert; it never changes payment state or moves money. Refund retries use the original request ID as the provider `refund_key` and recheck provider status before any submission.
+
+## Midtrans, refunds and settlement
+
+Configure sandbox keys in `.env`, `MIDTRANS_IS_PRODUCTION=false`, and reachable HTTPS `/api/payments/webhook`. Verify successful, pending, failed, expired, duplicate, stale, mismatched-amount and timeout notifications with the real sandbox before cash launch. All automated provider tests currently use injected transports. Unknown/404 Snap status remains reserved for review; absence of a selected payment method is not proof that cancelling is safe.
+
+`ENABLE_PROVIDER_REFUNDS=false` by default. After provider eligibility/account activation and sandbox drills, an administrator can request a full refund on an active paid-order dispute. Production financial actions require MFA and password reauthentication. Worker submission and a provider response alone do not establish refunded status; verified status does. Cumulative partial refunds received from the provider update the immutable ledger by deltas. Partial refund initiation/policy is deliberately not offered. `POST /api/staff/refunds/:id/retry` requires administrator reauthentication and a reason, retains the original key and queues a fresh provider check after an uncertain result.
+
+Ledger entries record completed, provider-confirmed cash orders and verified refund adjustments. Existing completed paid orders are backfilled by migration 005 without inventing transactions. Pure swaps generate no cash earnings. Active disputes expose a held amount. **This ledger is not a wallet or a bank transfer.** Payouts remain disabled: select a disbursement provider, settlement destination, fees, eligibility, reconciliation and policy before enabling cash commerce publicly. Never promise buyer protection or automatic payout based on these records.
+
+## SMTP and recovery
+
+Owner will supply `SMTP_HOST`, port, credentials and authenticated `SMTP_FROM`. Port 587 normally uses STARTTLS (`SMTP_SECURE=false`, `SMTP_REQUIRE_TLS=true`); port 465 uses `SMTP_SECURE=true`. Production requires TLS. No provider account, credits or mail subscription has been purchased. Verify DNS/authentication and a test inbox manually before opening registration broadly. SMTP acceptance records delivery submission, not inbox receipt.
+
+Reset/verification tokens are one-use, expire after 30 minutes, are looked up by HMAC and stored encrypted for queued mail. They appear in URL fragments so HTTP request logs do not receive them. Password reset revokes sessions and preserves MFA. MFA secrets are encrypted; recovery codes are stored as HMACs and shown once. Keep both secrets backed up securely. Rotating `AUTH_SECRET` invalidates sessions/account-token and MFA recovery hashes; rotating the encryption key requires an explicit decrypt/re-encrypt migration. Do not simply replace keys and discard the old values.
+
+## Backup and restore drill
+
+Install PostgreSQL client tools matching or newer than the server and put `pg_dump`/`pg_restore` on PATH. Backups contain sensitive database rows and private photos (BYTEA), plus public uploaded files. Store them encrypted offsite with restricted access, alongside a separately protected encryption/auth-secret recovery procedure. Backup frequency, retention and recovery-time/recovery-point targets must be approved by the operator; the repository does not silently set a retention policy or remote destination.
+
+1. Stop **all** API/worker writers. Keep maintenance mode active for the snapshot. `--quiesced` explicitly records your assertion; the tool cannot stop another host's writers.
+2. Set the source `DATABASE_URL` privately. Run `npm run backup -- --output /new/backup-directory --quiesced`. The output directory must not exist. The command produces a custom PostgreSQL dump, uploads and a SHA256 manifest; it never deletes prior backups or logs a connection URL.
+3. Create a new empty database named `looply_restore_<drill-name>` with the same roles/extensions prerequisites. Set private `RESTORE_DATABASE_URL` to that database, distinct from the app database. Choose a new uploads directory.
+4. Run `npm run restore -- --input /backup-directory --uploads-output /new/uploads-directory --confirm-empty-target`. The tool validates checksums, rejects a nonempty database or an application-database target, and restores SQL in one transaction. A failed copy leaves a separate drill target for inspection; do not cut over automatically.
+5. Point an isolated staging app at the restored database and a `DATA_DIR` containing the restored `uploads/`. Supply the original encryption/auth secrets. Confirm row counts, migration versions, image hashes, representative order ownership, private photos and MFA decryption without submitting payments or sending production mail. Record the result/date and measured recovery time. Only then approve a controlled cutover.
+
+Rollback: keep the previous release and pre-migration database/upload backup. Prefer a forward corrective migration. If restore is required, stop writers, restore to a new target, validate and atomically switch the deployment connection/storage. Never run unreviewed down migrations or restore over the active database. Do not deploy by rebuilding and deleting hashed assets under live users; publish releases atomically and retain old hashed assets for open browser sessions.
+
+## Policies and data lifecycle
+
+The documents in `docs/policies` are factual drafts, not approved legal terms. Publish operator-approved effective dates/content before setting `LEGAL_APPROVED=true`. Consent analytics remains off unless that flag, `ANALYTICS_ENABLED=true` and a real user's explicit choice are all present. Events store only type, account, optional real item ID and timestamp; no raw search query or third-party tracker is used. Example item views cannot enter transaction analytics.
+
+Authenticated data export streams NDJSON and excludes passwords, sessions' bearer tokens, MFA keys and internal staff notes. Verify the ending `{type:"end",complete:true}` record; a truncated stream is incomplete. Photo references are included, not a binary archive. Deactivation blocks active orders/disputes, anonymizes the profile and preserves relevant financial and conversation history. Do not describe it as erasing all records/photos.
+
+`RETENTION_APPROVED=false` leaves historical data intact. If explicitly approved, the worker deletes only public uploads older than one day that have no avatar/listing reference, under database locks coordinated with writers. Historical listing photos stay referenced. No automatic deletion of private evidence, financial records, analytics, mail history or offsite backups is claimed; the operator must supply an approved schedule before those jobs are implemented.

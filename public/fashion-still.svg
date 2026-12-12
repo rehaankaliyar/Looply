@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" fill="none">
+  <defs>
+    <linearGradient id="jacket" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5FA37A"/><stop offset=".44" stop-color="#1F4D3F"/><stop offset="1" stop-color="#1E1E1E"/></linearGradient>
+    <linearGradient id="tee" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#F7F6EF"/><stop offset="1" stop-color="#F7F6EF" stop-opacity=".65"/></linearGradient>
+    <linearGradient id="bag" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5FA37A"/><stop offset="1" stop-color="#1F4D3F"/></linearGradient>
+    <radialGradient id="air"><stop stop-color="#5FA37A" stop-opacity=".32"/><stop offset="1" stop-color="#5FA37A" stop-opacity="0"/></radialGradient>
+    <filter id="shadow" x="-40%" y="-40%" width="180%" height="180%"><feDropShadow dx="8" dy="20" stdDeviation="14" flood-color="#1F4D3F" flood-opacity=".18"/></filter>
+  </defs>
+  <ellipse cx="350" cy="330" rx="275" ry="300" fill="url(#air)"/>
+  <g transform="translate(425 224) rotate(12)" filter="url(#shadow)">
+    <path d="M-53 112L-59-22-93-6-120-44-85-104-31-116Q0-83 31-116L85-104 120-44 93-6 59-22 53 112Q0 117-53 112Z" fill="url(#tee)" stroke="#F7F6EF" stroke-width="2"/>
+    <path d="M-29-113Q0-77 29-113M-50 105H50" stroke="#5FA37A" stroke-opacity=".45" stroke-width="3"/>
+  </g>
+  <g transform="translate(272 290) rotate(-9)" filter="url(#shadow)">
+    <path d="M-73 133Q-82 51-73-39L-110 57-158 38-118-123Q-82-141-39-148Q0-122 39-148Q82-141 118-123L158 38 110 57 73-39Q82 51 73 133Q0 142-73 133Z" fill="url(#jacket)"/>
+    <path d="M-34-148-56-114-24-61 0-106-34-148ZM34-148 56-114 24-61 0-106 34-148Z" fill="#5FA37A"/>
+    <path d="M0-104V133M-76 125H76M-144 27-112 40M144 27 112 40" stroke="#5FA37A" stroke-opacity=".65" stroke-width="2"/>
+    <path d="M-59-14H-22V28L-40 37-59 28ZM22-14H59V28L40 37 22 28Z" fill="#1F4D3F" stroke="#5FA37A" stroke-opacity=".7"/>
+    <path d="M-61-14H-20M20-14H61" stroke="#5FA37A" stroke-width="5"/>
+    <g fill="#F7F6EF"><circle cx="6" cy="-42" r="3"/><circle cx="6" cy="7" r="3"/><circle cx="6" cy="56" r="3"/><circle cx="6" cy="105" r="3"/></g>
+  </g>
+  <g transform="translate(410 495) rotate(9)" filter="url(#shadow)">
+    <path d="M-43-49V-65A43 43 0 0 1 43-65V-49" stroke="#1F4D3F" stroke-width="11"/>
+    <path d="M-80-49H80L90 86Q0 104-90 86Z" fill="url(#bag)"/>
+    <path d="M-77-35H77M-78 79Q0 92 78 79" stroke="#1F4D3F" stroke-width="2"/>
+    <circle cy="17" r="17" stroke="#F7F6EF" stroke-width="3"/>
+  </g>
+</svg>
